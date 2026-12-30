@@ -58,6 +58,15 @@ class Hash {
 
 int cols_for(int width_px, int scale) { return width_px / (font::kCellWidth * scale); }
 
+// Align the visible capital letters with an icon's centre. The UI font's line
+// box includes extra space below the glyphs, so centring that box reads high.
+int icon_centered_text_y(UiFont font, int cy) {
+  ui_font::Glyph cap{};
+  if (ui_font::find(ui_font::face(font), 'H', cap))
+    return cy - static_cast<int>(cap.h) / 2 - static_cast<int>(cap.y_off);
+  return cy - Canvas::line_height_ui(font) / 2;
+}
+
 // The edge ring's level arcs use integer angles: sine and cosine times kArcScale, so the
 // per-pixel test is a sign check and one cross product. The sweep is computed once per frame.
 constexpr int32_t kArcScale = 4096;
@@ -790,7 +799,6 @@ void Ui::draw_top(Canvas& c, const UiModel& m) {
   const int s = layout_.scale;
   const int w = info_.width;
   const UiFont sf = small_font();
-  const int lh = Canvas::line_height_ui(sf);
   c.fill_rect(0, 0, w, layout_.top_h, panel_.round ? bg_ : kSurface);
   uint16_t dot = kRed;
   i18n::Msg word = i18n::Msg::LinkOffline;
@@ -801,7 +809,7 @@ void Ui::draw_top(Canvas& c, const UiModel& m) {
     case Link::Online: dot = kGreen; word = i18n::Msg::LinkOnline; break;
   }
   const char* label = i18n::text(m.lang, word);
-  const int ty = std::max(0, (layout_.top_h - lh) / 2);
+  const int ty = std::max(0, icon_centered_text_y(sf, layout_.top_h / 2));
   if (panel_.round) {
     // Round header: clean AA status dot and whisper-quiet hold label (dimmer off Settings).
     int r = std::max(2, 3 * s / 2 + 1);
@@ -883,13 +891,13 @@ void Ui::draw_battery(Canvas& c, const UiModel& m, int x, int cy) {
     const int level = std::max(m.battery > 0 ? 1 : 0, inner * std::min<int>(m.battery, 100) / 100);
     c.fill_rect(x + 2 * t, y + 2 * t, level, inner_h, fill);
     if (m.battery_charging) {
-      static const char* const kBolt[] = {"....##.", "...##..", ".#####.", "..##...", ".##...."};
-      const int cw = inner / 7, ch = std::max(1, inner_h / 5);
-      if (cw > 0) {
-        const int bx = x + 2 * t + (inner - 7 * cw) / 2, by = y + 2 * t + (inner_h - 5 * ch) / 2;
-        for (int r = 0; r < 5; ++r)
-          for (int col = 0; col < 7; ++col)
-            if (kBolt[r][col] == '#') c.fill_rect(bx + col * cw, by + r * ch, cw, ch, kGreen);
+      static const char* const kBolt[] = {"...##", "..##.", ".####", "..##.", ".##..", "##..."};
+      const int cell = std::min(inner / 5, inner_h / 6);
+      if (cell > 0) {
+        const int bx = x + 2 * t + (inner - 5 * cell) / 2, by = y + 2 * t + (inner_h - 6 * cell) / 2;
+        for (int r = 0; r < 6; ++r)
+          for (int col = 0; col < 5; ++col)
+            if (kBolt[r][col] == '#') c.fill_rect(bx + col * cell, by + r * cell, cell, cell, kGreen);
       } else {
         c.fill_rect(x + 2 * t, y + 2 * t, inner, inner_h, kGreen);
       }
@@ -898,7 +906,7 @@ void Ui::draw_battery(Canvas& c, const UiModel& m, int x, int cy) {
   }
   if (m.battery_text) {
     const uint16_t col = m.battery_charging ? (m.battery_icon ? kDim : kGreen) : m.battery_low ? kRed : kDim;
-    c.text_ui(x, cy - Canvas::line_height_ui(sf) / 2, std::to_string(m.battery) + "%", sf, col);
+    c.text_ui(x, icon_centered_text_y(sf, cy), std::to_string(m.battery) + "%", sf, col);
   }
 }
 
