@@ -1037,6 +1037,8 @@ class Wifi {
  private:
   static void on_event(void* arg, const char* base, int32_t id, void* data);
   static esp_err_t setup_http(httpd_req_t* request);
+  static esp_err_t settings_http(httpd_req_t* request);
+  std::string start_lan_settings();
   void join(const std::string& ssid, const std::string& password);
   // With `aim`, the station joins that access point on its channel without scanning.
   bool configure(const std::string& ssid, const std::string& password, const hg::WifiFastAp* aim = nullptr);
@@ -1065,8 +1067,10 @@ class Wifi {
   void apply_power_save(uint32_t now, const hg::App& app);
   hg::WifiCredentials candidate_{};
   httpd_handle_t http_ = nullptr;
+  bool settings_http_ = false;  // 4B: short-lived settings page on the joined LAN
   std::mutex setup_mutex_;
   std::string ap_name_, ap_password_, nonce_, setup_state_;
+  std::string settings_pin_, settings_ip_;
   unsigned setup_attempt_ = 0;  // paired with nonce_, guarded with setup_state_ by setup_mutex_
   bool accepting_setup_ = false;
   bool save_failed_ = false, closing_ap_ = false;

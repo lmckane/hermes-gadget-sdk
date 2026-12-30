@@ -338,7 +338,7 @@ A device that advertises `caps.dashboard` gets a live summary of Hermes: the age
 | `tiles[].state` | `ok`, `warn` or `bad`; omitted for a neutral tile |
 | `id` | Stable within the snapshot; devices may ignore it |
 
-- Text is shaped like replies: folded to the device's `charset` and cut to its `text_cols`. Waiting sessions come first, then busy ones, then idle ones; at most 8 sessions and 8 tiles.
+- Text is shaped like replies: folded to the device's `charset` and cut to its `text_cols`. Waiting sessions come first, then busy ones, then idle ones; at most 12 sessions and 8 tiles. A gateway plugin may include recent stored sessions from its own profiles as well as live sessions.
 - The server sends a dashboard when a paired device connects, and again only when something in it changes. An unpaired device gets none.
 - A dashboard is data, not a screen takeover: the device keeps showing what it showed. The reference firmware opens it with CANCEL (a swipe down on touch boards) on the idle screen and closes it with CANCEL again. Talking, a question, a card or an image take the screen over. It forgets the dashboard when the connection drops, and the next connection sends it again.
 - While the screen is dark, only the latest dashboard is kept; see [Screen sleep](#screen-sleep).

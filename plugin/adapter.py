@@ -68,7 +68,7 @@ from gateway.platforms.base import (
 from gateway.platforms.event import MessageEvent, MessageType
 
 from . import audio as gaudio
-from . import botchat, compat, dashboard, imaging, interpret, live, ota, runtime, stt, textfmt
+from . import botchat, compat, dashboard, imaging, interpret, live, ota, remote_sessions, runtime, stt, textfmt
 from . import diag as gdiag
 from .desk import Desk
 from . import status as live_status
@@ -342,6 +342,9 @@ class GadgetAdapter(BasePlatformAdapter, HubDelegate):
         self._tls_cert = extra.get("tls_cert")
         self._tls_key = extra.get("tls_key")
         self._access_token = extra_or_secret(extra, "access_token", "GADGET_ACCESS_TOKEN") or None
+        self._remote_sources = remote_sessions.sources(extra.get("session_sources"))
+        self._remote_rows: List[Dict[str, str]] = []
+        self._remote_task: Optional[asyncio.Task] = None
         self._hub: Optional[DeviceHub] = None
         self._store: Optional[DeviceStore] = None
         self._loop: Optional[asyncio.AbstractEventLoop] = None
@@ -584,6 +587,8 @@ class GadgetAdapter(BasePlatformAdapter, HubDelegate):
             self._dashboard_wake = asyncio.Event()
             self._boards[dashboard.BOARD] = dashboard.BOARD.subscribe(self._board_changed)
             self._dashboard_task = asyncio.create_task(self._watch_dashboard())
+            if self._remote_sources:
+                self._remote_task = asyncio.create_task(self._watch_remote_sessions())
         self._mark_connected()
         self._wire_plugin_handlers(None)
         logger.info("[%s] devices connect to %s://<this host>:%s%s", self.name,
@@ -595,10 +600,11 @@ class GadgetAdapter(BasePlatformAdapter, HubDelegate):
         for unsubscribe in self._boards.values():
             unsubscribe()
         self._boards.clear()
-        for task in (self._watch_task, self._update_task, self._dashboard_task, self._status_task, self._desk_task):
+        for task in (self._watch_task, self._update_task, self._dashboard_task, self._remote_task, self._status_task, self._desk_task):
             if task:
                 task.cancel()
         self._watch_task = self._update_task = self._dashboard_task = self._status_task = self._desk_task = None
+        self._remote_task = None
         if self._hub:
             await self._hub.stop()
             self._hub = None
@@ -1125,6 +1131,25 @@ class GadgetAdapter(BasePlatformAdapter, HubDelegate):
             except Exception as exc:
                 logger.debug("[%s] dashboard update failed: %s", self.name, exc)
 
+    async def _watch_remote_sessions(self) -> None:
+        """Read remote metadata off the event loop; only changed snapshots wake devices."""
+        while True:
+            def credential(source):
+                try:
+                    return str(_get_scoped_secret(source["token_env"], "") or "")
+                except Exception:
+                    return ""
+            tasks = [asyncio.to_thread(remote_sessions.fetch, source,
+                     credential(source))
+                     for source in self._remote_sources]
+            groups = await asyncio.gather(*tasks, return_exceptions=True)
+            rows = [row for group in groups if isinstance(group, list) for row in group]
+            if rows != self._remote_rows:
+                self._remote_rows = rows
+                if self._dashboard_wake is not None:
+                    self._dashboard_wake.set()
+            await asyncio.sleep(30)
+
     async def _push_dashboard(self, only: Optional[DeviceSession] = None) -> None:
         if self._hub is None or self._tiles is None:
             return
@@ -1143,8 +1168,10 @@ class GadgetAdapter(BasePlatformAdapter, HubDelegate):
                 self._push_seq = seq = self._push_seq + 1
                 self._pushed_seq.update((s.device_id, seq) for s, sw in zip(targets, switching)
                                         if sw and self._hub is not None and self._hub.get(s.device_id) is s)
-                theirs = dashboard.BOARD.sessions(*await self._offered_boards())
-        mine = dashboard.BOARD.sessions()  # after any roster wait, so a change made during it goes out
+                theirs = remote_sessions.merge(dashboard.BOARD.sessions(*await self._offered_boards(), include_stored=True),
+                                               self._remote_rows, dashboard.MAX_SESSIONS)
+        mine = remote_sessions.merge(dashboard.BOARD.sessions(include_stored=True), self._remote_rows,
+                                     dashboard.MAX_SESSIONS)  # after any roster wait, so a change made during it goes out
         if theirs is None:
             theirs = mine
         for session, switches in zip(targets, switching):

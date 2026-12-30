@@ -107,7 +107,9 @@ The USB-C port is the S3's own USB Serial/JTAG, so flashing and the serial conso
 
 Board option `waveshare-touch-lcd-4b` targets the 4-inch, 480×480 Waveshare panel with 16 MB flash and 8 MB octal PSRAM. This is an experimental voice and status-screen port. Hold the screen or BOOT to talk, and swipe down to cancel. The microphones are onboard; spoken replies require an 8 Ω speaker or compatible module attached to the speaker connector. The display shows Gadget's ready, listening, thinking and speaking states, replies, and agent cards.
 
-For an always-on Hermes host reachable through Tailscale, `waveshare-touch-lcd-4b-tailnet` builds the optional experimental [tailnet client](tailnet.md). It uses the same board ID and OTA partition layout. Keep the standard build until the Hermes gateway is running on the remote host and the board has a tailnet auth key.
+For an always-on Hermes host reachable through Tailscale, `waveshare-touch-lcd-4b-tailnet` builds the optional experimental [tailnet client](tailnet.md). It uses the same board ID and a 4 MB OTA partition layout on the board's 16 MB flash. Moving from the earlier 1.9 MB slot layout requires one USB flash of the partition table and app; NVS starts at the same address, so saved settings remain. Later updates can use OTA. Keep the standard build until the Hermes gateway is running on the remote host and the board has a tailnet auth key.
+
+On the 4B, open **Wi-Fi setup** from Settings while the gadget is connected to Wi-Fi. It displays its LAN address and a fresh code for a ten-minute settings page. Enter that code in a browser on the same Wi-Fi network. You can reopen it from Settings whenever needed. The page controls the active Gadget gateway URL, up to four saved Gadget gateway addresses, appearance, and touch/voice behavior. **Animated face** can show the current Hermes profile's portrait or the built-in animated girl; an agent without a portrait falls back to the girl. The speaking voice is set in the connected Hermes profile's TTS configuration. The device page does not store remote Webapp or Hermes Cloud credentials.
 
 | Part | Connection |
 |---|---|

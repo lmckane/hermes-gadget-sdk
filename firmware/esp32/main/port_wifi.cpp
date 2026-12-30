@@ -280,7 +280,8 @@ void Wifi::tick(hg::App& app, uint32_t now) {
     accepting_setup_ = true;
   }
   if (http_ && (static_cast<int32_t>(now - setup_until_) >= 0 ||
-                (close_at_ && static_cast<int32_t>(now - close_at_) >= 0))) app.close_wifi_setup();
+                (close_at_ && static_cast<int32_t>(now - close_at_) >= 0) ||
+                (settings_http_ && !link_up_))) app.close_wifi_setup();
   if (configured_ && retry_.due(now)) attempt(now);
   hold_while_attempting();
   apply_power_save(now, app);

@@ -6,9 +6,7 @@
 #include "hg/wifi_networks.hpp"
 
 namespace hg {
-namespace {
-
-bool server_url(std::string_view url) {
+bool valid_server_url(std::string_view url) {
   size_t start = url.substr(0, 5) == "ws://" ? 5 : url.substr(0, 6) == "wss://" ? 6 : 0;
   if (!start || url.size() > 200) return false;
   for (unsigned char c : url) if (c <= 0x20 || c >= 0x7f || c == '#' || c == '\\') return false;
@@ -45,8 +43,6 @@ bool server_url(std::string_view url) {
   return true;
 }
 
-}  // namespace
-
 bool valid_tailnet_key(std::string_view key) {
   if (key.size() < 12 || key.size() > 120 || key.substr(0, 6) != "tskey-") return false;
   for (unsigned char c : key)
@@ -70,7 +66,7 @@ bool parse_wifi_setup(std::string_view body, std::string_view nonce, WifiCredent
   const auto& server = form["server"].as_string();
   error = wifi_network_error(ssid, password);
   if (!error.empty()) return false;
-  if (!server_url(server)) { error = "Enter a ws:// or wss:// gateway address with a host"; return false; }
+  if (!valid_server_url(server)) { error = "Enter a ws:// or wss:// gateway address with a host"; return false; }
   // Optional: the page sends these only on a board that can join a tailnet.
   const json::Value& tailnet = form["tailnet"];
   const json::Value& ts_key = form["ts_key"];

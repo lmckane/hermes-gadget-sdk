@@ -7376,6 +7376,22 @@ TEST("faces: a face replaces the mascot until a face without bits brings it back
   CHECK(pixels_changed(mascot, r.fake.fb) < 300);  // at most a blink apart
 }
 
+TEST("faces: agent_face setting switches between the active profile and built-in mascot") {
+  Rig r;
+  r.bring_online(true);
+  r.server(face_message("default", "agent1"));
+  CHECK(r.app.model().face && r.app.model().face->hash == "agent1");
+  CHECK(r.app.console("set agent_face maybe").rfind("@error", 0) == 0);
+  CHECK_EQ(r.app.console("set agent_face off"), std::string("@ok agent_face"));
+  CHECK(r.app.model().face == nullptr);
+  CHECK_EQ(r.app.console("set agent_face on"), std::string("@ok agent_face"));
+  CHECK(r.app.model().face && r.app.model().face->hash == "agent1");
+  Rig reboot;
+  reboot.fake.kv = r.fake.kv;
+  reboot.bring_online(true);
+  CHECK_EQ(reboot.app.console("get agent_face"), std::string("@value {\"key\":\"agent_face\",\"value\":\"on\"}"));
+}
+
 TEST("faces: a malformed face shows the mascot") {
   Rig r;
   r.bring_online(true);

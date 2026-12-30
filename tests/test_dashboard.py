@@ -5,6 +5,7 @@ snapshots (only changes; only the latest while the screen is dark). docs/protoco
 from __future__ import annotations
 
 import json
+import sqlite3
 import time
 
 import pytest
@@ -101,6 +102,27 @@ def test_other_profiles_boards_merge_in_the_same_order_up_to_the_limit():
     for n in range(dashboard.MAX_SESSIONS):
         ops.on_session_start(session_id=f"x{n:03d}")
     assert len(mine.sessions(ops)) == dashboard.MAX_SESSIONS
+
+
+def test_stored_sessions_appear_with_titles_and_live_state_without_duplicates(tmp_path):
+    db = tmp_path / "state.db"
+    with sqlite3.connect(db) as conn:
+        conn.execute("CREATE TABLE sessions (id TEXT, title TEXT, source TEXT, started_at REAL, "
+                     "last_activity_at REAL, archived INTEGER, hidden INTEGER, parent_session_id TEXT, message_count INTEGER)")
+        conn.executemany("INSERT INTO sessions VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", [
+            ("old-chat", "Desktop conversation", "web", 10, 20, 0, 0, None, 3),
+            ("new-chat", "Recent task", "cli", 11, 30, 0, 0, None, 2),
+            ("hidden-chat", "Secret", "web", 12, 40, 0, 1, None, 2),
+            ("child-chat", "Subagent", "cli", 12, 50, 0, 0, "new-chat", 2),
+        ])
+    board = SessionBoard()
+    board._profile = "office"
+    board._state_db = db
+    board.pre_llm_call(session_id="old-chat", platform="web")
+    rows = board.sessions(include_stored=True)
+    assert [(r["session_id"], r["state"]) for r in rows] == [("old-chat", "busy"), ("new-chat", "idle")]
+    assert rows[0]["label"] == "office · Desktop conversation"
+    assert rows[1]["profile"] == "office"
 
 
 def test_listeners_hear_changes_only():

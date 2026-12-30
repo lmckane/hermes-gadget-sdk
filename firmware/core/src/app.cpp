@@ -94,7 +94,7 @@ constexpr uint32_t kBackoffMs[] = {1000, 2000, 4000, 8000, 15000, 30000};
 constexpr size_t kBackoffSteps = sizeof(kBackoffMs) / sizeof(kBackoffMs[0]);
 
 const char* const kSettingKeys[] = {"name", "server", "token", "talk_mode", "volume", "brightness", "screen_timeout", "battery_display", "battery_estimate", "language", "wifi_ssid", "wifi_pass",
-                                    "face_down_sleep", "clock", "time_format", "touch_wake", "battery_alert", "battery_alert_sound", "charging_notice", "charging_sound", "charged_notice", "charged_sound", "double_home", "wake_talk", "touch_talk", "profile_grid", "wifi_deep_sleep", "animation", "face_style", "sd_log", "link"};
+                                    "face_down_sleep", "clock", "time_format", "touch_wake", "battery_alert", "battery_alert_sound", "charging_notice", "charging_sound", "charged_notice", "charged_sound", "double_home", "wake_talk", "touch_talk", "profile_grid", "wifi_deep_sleep", "animation", "face_style", "agent_face", "sd_log", "link"};
 
 // NVS limits storage keys to 15 characters; keep the public setting name unchanged.
 std::string_view setting_storage_key(std::string_view key) {
@@ -276,6 +276,7 @@ void App::load_settings() {
   wifi_deep_sleep_ = setting("wifi_deep_sleep", "on") != "off";
   animation_ = setting("animation", "on") != "off";
   minimal_face_ = setting("face_style", "mascot") == "orb";
+  agent_face_ = setting("agent_face", "on") != "off";
   sd_log_ = setting("sd_log", "off") == "on";
   {
     const int grid = std::atoi(setting("profile_grid", "9").c_str());
@@ -3033,7 +3034,7 @@ void App::update_model() {
   m.yes.clear();
   m.no.clear();
   m.qr = nullptr;
-  m.face = face_ ? &*face_ : nullptr;
+  m.face = agent_face_ && face_ ? &*face_ : nullptr;
   m.expression = expression_now();
   m.expression_still = expression_still();
   m.dash.clear();
@@ -3292,8 +3293,8 @@ void App::update_model() {
       m.dash.push_back({p.name, p.id, current ? DashRow::Tone::Waiting : DashRow::Tone::Dim});
       // The icon: the face the device holds for the current profile, the mascot for the default
       // one (which wears it when it has no face of its own); an initial for the rest.
-      if (current && face_) m.face_row = static_cast<int16_t>(i);
-      else if (p.id == "default" && (!current || !face_)) m.mascot_row = static_cast<int16_t>(i);
+      if (current && agent_face_ && face_) m.face_row = static_cast<int16_t>(i);
+      else if (p.id == "default" && (!current || !agent_face_ || !face_)) m.mascot_row = static_cast<int16_t>(i);
     }
     // The last cell opens Settings: it pages like a profile, and is never the current one.
     m.settings_row = static_cast<int16_t>(m.dash.size());
@@ -3747,6 +3748,8 @@ std::string App::console(std::string_view raw, bool usb, uint32_t phone_generati
       return "@error animation must be on or off";
     if (key == "face_style" && !value.empty() && value != "mascot" && value != "orb")
       return "@error face_style must be mascot or orb";
+    if (key == "agent_face" && !value.empty() && value != "on" && value != "off")
+      return "@error agent_face must be on or off";
     if (key == "sd_log" && !value.empty() && value != "on" && value != "off")
       return "@error sd_log must be on or off";
     if (key == "profile_grid" && !value.empty() && value != "4" && value != "6" && value != "9" && value != "16")

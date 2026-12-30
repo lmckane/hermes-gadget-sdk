@@ -20,6 +20,9 @@ struct WifiCredentials {
 // A Tailscale auth key as the admin console prints it: tskey-<kind>-<id>-<secret>.
 bool valid_tailnet_key(std::string_view key);
 
+// Validate the address of a Gadget gateway before saving a machine preset.
+bool valid_server_url(std::string_view url);
+
 bool parse_wifi_setup(std::string_view body, std::string_view nonce, WifiCredentials& out, std::string& error);
 
 }  // namespace hg

@@ -827,6 +827,7 @@ class App {
   bool wifi_deep_sleep_ = true;       // the `wifi_deep_sleep` setting
   bool animation_ = true;              // the `animation` setting
   bool minimal_face_ = false;          // the `face_style` setting ("orb" vs "mascot")
+  bool agent_face_ = true;             // the `agent_face` setting (profile picture vs built-in mascot)
   bool sd_log_ = false;                // the `sd_log` setting
   bool wake_talk_ = false;            // the `wake_talk` setting
   bool touch_talk_ = true;            // the `touch_talk` setting

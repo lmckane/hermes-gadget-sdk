@@ -23,6 +23,7 @@ import contextlib
 import json
 import math
 import os
+import sqlite3
 import tempfile
 import threading
 import time
@@ -32,7 +33,7 @@ from typing import Any, Callable
 from . import runtime, textfmt
 
 VERSION = 2                # the newest dashboard message layout this plugin sends (2 adds widgets)
-MAX_SESSIONS = 8
+MAX_SESSIONS = 12
 MAX_TILES = 8
 MAX_WIDGETS = 8            # pages one device gets
 MAX_ITEMS = 4              # lines of a list widget
@@ -55,6 +56,8 @@ class SessionBoard:
         self._lock = threading.Lock()
         self._sessions: dict[str, dict[str, Any]] = {}
         self._listeners: list[Callable[[], None]] = []
+        self._profile = "default"
+        self._state_db: Path | None = None
 
     def subscribe(self, listener: Callable[[], None]) -> Callable[[], None]:
         """Call ``listener`` (on the hook's thread) after each change. Returns the unsubscribe."""
@@ -138,7 +141,18 @@ class SessionBoard:
             ctx.register_hook(name, getattr(self, name))
         # Hermes loads a copy of the plugin per profile, and a turn fires only its own profile's
         # hooks. A device switched to this profile reads this board too (adapter._push_dashboard).
-        runtime.add_board(getattr(ctx, "profile_name", None) or "default", self)
+        self._profile = getattr(ctx, "profile_name", None) or "default"
+        try:
+            if self._profile == "default":
+                from hermes_constants import get_hermes_home
+                home = Path(get_hermes_home())
+            else:
+                from hermes_cli.profiles import get_profile_dir
+                home = Path(get_profile_dir(self._profile))
+            self._state_db = home / "state.db"
+        except (ImportError, OSError):
+            self._state_db = None
+        runtime.add_board(self._profile, self)
 
     # -- reading ------------------------------------------------------------------------
 
@@ -150,9 +164,47 @@ class SessionBoard:
                 del self._sessions[sid]
             return [(sid, dict(rec)) for sid, rec in self._sessions.items()]
 
-    def sessions(self, *others: SessionBoard) -> list[dict[str, str]]:
+    def _stored(self) -> list[tuple[str, dict[str, Any]]]:
+        """Recent resumable conversations from this profile's own Hermes store."""
+        if not self._state_db or not self._state_db.exists():
+            return []
+        try:
+            conn = sqlite3.connect(f"file:{self._state_db}?mode=ro", uri=True, timeout=0.2)
+            try:
+                rows = conn.execute(
+                    "SELECT id, title, source, COALESCE(last_activity_at, started_at) "
+                    "FROM sessions WHERE COALESCE(archived, 0) = 0 AND COALESCE(hidden, 0) = 0 "
+                    "AND parent_session_id IS NULL AND COALESCE(message_count, 0) > 0 "
+                    "ORDER BY COALESCE(last_activity_at, started_at) DESC LIMIT 32"
+                ).fetchall()
+            finally:
+                conn.close()
+        except (OSError, sqlite3.Error):
+            return []
+        return [(str(sid), {"title": str(title or ""), "platform": str(source or ""),
+                            "state": "idle", "at": float(at or 0), "last_activity": float(at or 0),
+                            "profile": self._profile})
+                for sid, title, source, at in rows if sid]
+
+    def sessions(self, *others: SessionBoard, include_stored: bool = False) -> list[dict[str, str]]:
         """Sessions worth showing, with those of ``others``: waiting first, then busy, then idle;
         newest first within each."""
+        if include_stored:
+            records: dict[tuple[str, str], tuple[str, dict[str, Any]]] = {}
+            for board in (self, *others):
+                for sid, rec in board._stored():
+                    records[(board._profile, sid)] = (sid, rec)
+                for sid, live in board._live():
+                    key = (board._profile, sid)
+                    stored = records.get(key, (sid, {}))[1]
+                    records[key] = (sid, {**stored, **live, "last_activity": stored.get("last_activity", time.time()),
+                                          "profile": board._profile})
+            rows = sorted(records.values(), key=lambda kv: (_ORDER[kv[1]["state"]],
+                          -(kv[1].get("at", 0) if kv[1]["state"] != "idle" else
+                            kv[1].get("last_activity", kv[1].get("at", 0)))))
+            return [{"id": sid[-4:], "label": f"{rec['profile']} · {rec.get('title') or rec.get('platform') or 'session'}",
+                     "state": rec["state"], "session_id": sid, "profile": rec["profile"]}
+                    for sid, rec in rows[:MAX_SESSIONS]]
         rows = sorted((row for board in (self, *others) for row in board._live()),
                       key=lambda kv: (_ORDER[kv[1]["state"]], -kv[1].get("at", 0)))
         return [{"id": sid[-4:], "label": f"{rec['platform'] or 'session'} {sid[-4:]}", "state": rec["state"]}

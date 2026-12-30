@@ -14,6 +14,9 @@
 #include "lwip/inet.h"
 #include "sdkconfig.h"
 #include "wifi_setup_page.hpp"
+#if CONFIG_HG_BOARD_WS_ESP32S3_TOUCH_LCD_4B
+#include "lan_settings_page.hpp"
+#endif
 
 namespace hgp {
 namespace {
@@ -89,6 +92,12 @@ void Wifi::setup_status(std::string status) {
 std::string Wifi::start_setup() {
   if (!radio_) return {};
   if (closing_ap_) return {};
+#if CONFIG_HG_BOARD_WS_ESP32S3_TOUCH_LCD_4B
+  if (settings_http_) return "Open http://" + settings_ip_ + "\nCode: " + settings_pin_ + "\nAvailable for 10 minutes.";
+  // When already on Wi-Fi, the owner can open settings from a browser on the
+  // same LAN. The on-screen one-time code limits this to a physical visitor.
+  if (link_up_ && !http_) return start_lan_settings();
+#endif
   if (!http_) {
     esp_netif_ip_info_t station{};
     auto* sta = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
@@ -161,6 +170,14 @@ hg::WifiSetupAp Wifi::setup_ap() {
 
 void Wifi::stop_setup() {
   if (!radio_) return;
+  if (settings_http_) {
+    settings_http_ = false;
+    if (http_) { httpd_stop(http_); http_ = nullptr; }
+    std::lock_guard<std::mutex> lock(setup_mutex_);
+    settings_pin_.clear();
+    settings_ip_.clear();
+    return;
+  }
   {
     std::lock_guard<std::mutex> lock(setup_mutex_);
     accepting_setup_ = false;
@@ -254,5 +271,175 @@ esp_err_t Wifi::setup_http(httpd_req_t* req) {
   httpd_resp_set_type(req, "application/json");
   return httpd_resp_sendstr(req, result.dump().c_str());
 }
+
+#if CONFIG_HG_BOARD_WS_ESP32S3_TOUCH_LCD_4B
+namespace {
+
+bool lan_request(httpd_req_t* req, const std::string& ip) {
+  sockaddr_storage local{}, peer{};
+  uint32_t local_ip = 0, peer_ip = 0;
+  socklen_t len = sizeof(local);
+  esp_netif_ip_info_t station{};
+  auto* sta = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+  if (!sta || esp_netif_get_ip_info(sta, &station) != ESP_OK || !station.ip.addr ||
+      getsockname(httpd_req_to_sockfd(req), reinterpret_cast<sockaddr*>(&local), &len) != 0 ||
+      !ipv4_of(local, local_ip) || local_ip != station.ip.addr) return false;
+  len = sizeof(peer);
+  if (getpeername(httpd_req_to_sockfd(req), reinterpret_cast<sockaddr*>(&peer), &len) != 0 ||
+      !ipv4_of(peer, peer_ip) || (peer_ip & station.netmask.addr) != (station.ip.addr & station.netmask.addr)) return false;
+  char host[64], origin[96];
+  const std::string expected = "http://" + ip;
+  if (httpd_req_get_hdr_value_str(req, "Host", host, sizeof(host)) != ESP_OK ||
+      (ip != host && ip + ":80" != host)) return false;
+  if (httpd_req_get_hdr_value_len(req, "Origin") &&
+      (httpd_req_get_hdr_value_str(req, "Origin", origin, sizeof(origin)) != ESP_OK ||
+       (expected != origin && expected + ":80" != origin))) return false;
+  return true;
+}
+
+bool allowed_setting(std::string_view key) {
+  for (const char* allowed : {"server", "name", "face_style", "agent_face", "animation", "battery_display", "brightness",
+                              "screen_timeout", "talk_mode", "touch_talk", "touch_wake", "wake_talk", "double_home", "volume"})
+    if (key == allowed) return true;
+  return false;
+}
+
+std::string app_command(const std::string& line) {
+  ConsoleRequest* request = ConsoleRequest::create();
+  const bool posted = events::post(EventType::Console, line.data(), line.size(), 0, request);
+  if (!posted) request->release();
+  const std::string reply = posted && request->wait(3000) ? request->reply() : "@error device busy";
+  request->release();
+  return reply;
+}
+
+bool valid_machines(const hg::json::Value& list) {
+  if (!list.is_array() || list.size() > 4) return false;
+  for (const auto& item : list.elements()) {
+    if (!item.is_object() || !item["name"].is_string() || !item["url"].is_string()) return false;
+    const std::string& name = item["name"].as_string();
+    if (name.empty() || name.size() > 24 || !hg::valid_server_url(item["url"].as_string())) return false;
+    for (unsigned char c : name) if (c < 0x20 || c == 0x7f) return false;
+  }
+  return true;
+}
+
+}  // namespace
+
+std::string Wifi::start_lan_settings() {
+  esp_netif_ip_info_t station{};
+  auto* sta = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+  if (!sta || esp_netif_get_ip_info(sta, &station) != ESP_OK || !station.ip.addr) return {};
+  char ip[INET_ADDRSTRLEN] = {};
+  if (!inet_ntop(AF_INET, &station.ip.addr, ip, sizeof(ip))) return {};
+  {
+    std::lock_guard<std::mutex> lock(setup_mutex_);
+    settings_pin_ = random_hex(8);
+    settings_ip_ = ip;
+  }
+  settings_http_ = true;
+  httpd_config_t config = HTTPD_DEFAULT_CONFIG();
+  config.stack_size = 8192;
+  config.max_open_sockets = 3;
+  config.recv_wait_timeout = 1;
+  config.send_wait_timeout = 3;
+  config.lru_purge_enable = true;
+  if (httpd_start(&http_, &config) != ESP_OK) { stop_setup(); return {}; }
+  for (const auto& route : {std::pair<const char*, httpd_method_t>{"/", HTTP_GET},
+                           {"/api/settings", HTTP_GET}, {"/api/settings", HTTP_POST}}) {
+    httpd_uri_t uri = {};
+    uri.uri = route.first;
+    uri.method = route.second;
+    uri.handler = &Wifi::settings_http;
+    uri.user_ctx = this;
+    if (httpd_register_uri_handler(http_, &uri) != ESP_OK) { stop_setup(); return {}; }
+  }
+  setup_until_ = static_cast<uint32_t>(esp_timer_get_time() / 1000) + 600000;
+  close_at_ = 0;
+  return "Open http://" + settings_ip_ + "\nCode: " + settings_pin_ + "\nAvailable for 10 minutes.";
+}
+
+esp_err_t Wifi::settings_http(httpd_req_t* req) {
+  auto* self = static_cast<Wifi*>(req->user_ctx);
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+  httpd_resp_set_hdr(req, "X-Frame-Options", "DENY");
+  httpd_resp_set_hdr(req, "X-Content-Type-Options", "nosniff");
+  httpd_resp_set_hdr(req, "Content-Security-Policy",
+                     "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'");
+  std::string pin, ip;
+  {
+    std::lock_guard<std::mutex> lock(self->setup_mutex_);
+    pin = self->settings_pin_;
+    ip = self->settings_ip_;
+  }
+  if (pin.empty() || !lan_request(req, ip)) return error_response(req, "403 Forbidden", "Open this page from the gadget's Wi-Fi network");
+  if (req->method == HTTP_GET && std::strcmp(req->uri, "/") == 0) {
+    httpd_resp_set_type(req, "text/html; charset=utf-8");
+    return httpd_resp_sendstr(req, lan_settings_page);
+  }
+  char code[32] = {};
+  if (httpd_req_get_hdr_value_str(req, "X-Gadget-Code", code, sizeof(code)) != ESP_OK || pin != code)
+    return error_response(req, "403 Forbidden", "Check the code on the gadget's screen");
+  if (req->method == HTTP_GET) {
+    hg::json::Value result = hg::json::Value::object();
+    result.set("server", hg::WifiNetworks::read_setting(*self->storage_, "server").value_or(""));
+    hg::json::Value settings = hg::json::Value::object();
+    for (const char* key : {"name", "face_style", "agent_face", "animation", "battery_display", "brightness",
+                            "screen_timeout", "talk_mode", "touch_talk", "touch_wake", "wake_talk", "double_home", "volume"})
+      settings.set(key, hg::WifiNetworks::read_setting(*self->storage_, key).value_or(""));
+    result.set("settings", settings);
+    hg::json::Value machines;
+    const std::string saved = self->storage_->get("machines").value_or("[]");
+    if (!hg::json::parse(saved, machines, nullptr, 4) || !valid_machines(machines)) machines = hg::json::Value::array();
+    result.set("machines", machines);
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_sendstr(req, result.dump().c_str());
+  }
+  char type[64] = {};
+  if (httpd_req_get_hdr_value_str(req, "Content-Type", type, sizeof(type)) != ESP_OK ||
+      std::strncmp(type, "application/json", 16) != 0 || req->content_len == 0 || req->content_len > 1600)
+    return error_response(req, "400 Bad Request", "Send a JSON request up to 1600 bytes");
+  std::string body(req->content_len, '\0');
+  size_t received = 0;
+  const int64_t started = esp_timer_get_time();
+  while (received < body.size()) {
+    if (esp_timer_get_time() - started >= 3000000) return error_response(req, "408 Request Timeout", "Request timed out");
+    const int n = httpd_req_recv(req, &body[received], body.size() - received);
+    if (n <= 0) return error_response(req, "408 Request Timeout", "Request timed out");
+    received += static_cast<size_t>(n);
+  }
+  hg::json::Value form;
+  if (!hg::json::parse(body, form, nullptr, 4) || !form.is_object())
+    return error_response(req, "400 Bad Request", "Invalid request");
+  const std::string action = form["action"].as_string();
+  if (action == "machines") {
+    const hg::json::Value& list = form["machines"];
+    if (!valid_machines(list)) return error_response(req, "400 Bad Request", "Use up to four named Gadget URLs");
+    if (!self->storage_->set("machines", list.dump())) return error_response(req, "500 Internal Server Error", "Could not save machines");
+  } else if (action == "setting" || action == "connect") {
+    std::string key, value;
+    if (action == "setting") {
+      key = form["key"].as_string();
+      value = form["value"].as_string();
+      if (!allowed_setting(key) || value.size() > 200) return error_response(req, "400 Bad Request", "Unknown setting");
+    } else {
+      hg::json::Value machines;
+      const std::string saved = self->storage_->get("machines").value_or("[]");
+      if (!hg::json::parse(saved, machines, nullptr, 4) || !valid_machines(machines) ||
+          form["index"].as_int(-1) < 0 || static_cast<size_t>(form["index"].as_int()) >= machines.size())
+        return error_response(req, "400 Bad Request", "Unknown machine");
+      key = "server";
+      value = machines[static_cast<size_t>(form["index"].as_int())]["url"].as_string();
+    }
+    if (key == "server" && !hg::valid_server_url(value))
+      return error_response(req, "400 Bad Request", "Enter a ws:// or wss:// Gadget URL");
+    for (unsigned char c : value) if (c < 0x20 || c == 0x7f) return error_response(req, "400 Bad Request", "Invalid setting value");
+    const std::string answer = app_command("set " + key + " " + value);
+    if (answer.rfind("@ok ", 0) != 0) return error_response(req, "400 Bad Request", answer);
+  } else return error_response(req, "400 Bad Request", "Unknown action");
+  httpd_resp_set_type(req, "application/json");
+  return httpd_resp_sendstr(req, "{\"ok\":true}");
+}
+#endif  // CONFIG_HG_BOARD_WS_ESP32S3_TOUCH_LCD_4B
 
 }  // namespace hgp
