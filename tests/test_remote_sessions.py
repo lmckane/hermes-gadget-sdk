@@ -50,3 +50,12 @@ def test_remote_summary_reads_profiles_and_stored_sessions(monkeypatch):
     ]
     assert [r["method"] for r in requests] == ["profiles.list", "session.list", "session.list"]
     assert remote_sessions.merge(rows[:1], rows[1:], 2)[0]["state"] == "busy"
+
+
+def test_merge_keeps_local_sessions_visible_when_remote_has_many_recent_rows():
+    local = [{"id": f"local-{i}", "state": "idle"} for i in range(7)]
+    remote = [{"id": f"remote-{i}", "state": "idle", "last_active_at": 1000 + i} for i in range(20)]
+    rows = remote_sessions.merge(local, remote, 12)
+    assert len(rows) == 12
+    assert sum(row["id"].startswith("local") for row in rows) == 6
+    assert sum(row["id"].startswith("remote") for row in rows) == 6

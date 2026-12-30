@@ -97,5 +97,14 @@ def merge(local: list[dict], remote: list[dict], limit: int) -> list[dict]:
             return float(row.get("last_active_at") or 0)
         except (TypeError, ValueError):
             return 0.0
-    return sorted([*local, *remote], key=lambda row: (order.get(row.get("state"), 2),
-                  -stamp(row)))[:limit]
+    def rank(row):
+        return order.get(row.get("state"), 2), -stamp(row)
+    local = sorted(local, key=rank)
+    remote = sorted(remote, key=rank)
+    # A busy remote machine must not crowd every local conversation off a small
+    # gadget screen. Keep room for both sources whenever each has rows.
+    local_slots = min(len(local), (limit + 1) // 2) if remote else limit
+    selected = local[:local_slots]
+    selected += remote[:max(0, limit - len(selected))]
+    selected += local[local_slots:max(0, limit - len(selected)) + local_slots]
+    return sorted(selected[:limit], key=rank)
