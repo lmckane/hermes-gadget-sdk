@@ -32,11 +32,11 @@ button.secondary{background:#35424a;color:#eef1f4}small,p.hint{color:#bac3cc}.ro
 <label>Screen timeout (seconds)<input id="screen_timeout" type="number" min="0" max="3600"></label></div>
 <button id="save-appearance">Save appearance</button></section>
 <section><h2>Touch and voice</h2><p class="hint">The speaking voice is chosen by the connected Hermes agent's text-to-speech settings.</p><div class="row"><label>Talk mode<select id="talk_mode"><option value="hold">Hold</option><option value="tap">Tap</option></select></label>
-<label>Touch to talk<select id="touch_talk"><option value="on">On</option><option value="off">Off</option></select></label>
+<label>Screen touch to talk<select id="touch_talk"><option value="on">On</option><option value="off">Off — button only</option></select></label>
 <label>Touch to wake<select id="touch_wake"><option value="on">On</option><option value="off">Off</option></select></label>
 <label>Talk button wakes and starts listening<select id="wake_talk"><option value="off">Off</option><option value="on">On</option></select></label>
 <label>Double press Home<select id="double_home"><option value="on">On</option><option value="off">Off</option></select></label>
-<label>Volume<input id="volume" type="number" min="0" max="100"></label></div><button id="save-controls">Save controls</button></section></div>
+<label>Volume<input id="volume" type="number" min="0" max="100"></label></div><button id="save-controls">Save controls</button><button id="button-only" class="secondary">Use hold BOOT button only</button></section></div>
 <p id="status" role="status" aria-live="polite"></p></main>
 <script>
 const $=id=>document.getElementById(id), status=$('status');let code='', machines=[];
@@ -47,5 +47,6 @@ async function save(keys){try{for(const key of keys)await api('POST',{action:'se
 document.querySelector('[data-save="server"]').onclick=()=>save(['server']);
 $('save-appearance').onclick=()=>save(['name','face_style','agent_face','animation','battery_display','brightness','screen_timeout']);
 $('save-controls').onclick=()=>save(['talk_mode','touch_talk','touch_wake','wake_talk','double_home','volume']);
+$('button-only').onclick=()=>{$('talk_mode').value='hold';$('touch_talk').value='off';save(['talk_mode','touch_talk'])};
 $('add-machine').onclick=async()=>{const m={name:$('machine-name').value.trim(),url:$('machine-url').value.trim()};try{const next=machines.filter(x=>x.name!==m.name);next.push(m);await api('POST',{action:'machines',machines:next});machines=next;renderMachines();$('machine-name').value='';$('machine-url').value='';status.textContent='Machine saved'}catch(e){status.textContent=e.message}};
 </script></html>)hgweb";
