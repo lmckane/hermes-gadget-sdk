@@ -267,6 +267,10 @@ class RgbDisplay final : public hg::Display {
   SemaphoreHandle_t done_ = nullptr;
 };
 
+#if CONFIG_HG_BOARD_WS_ESP32S3_TOUCH_LCD_4B
+void ws4b_set_amplifier(bool on);
+#endif
+
 #if SOC_MIPI_DSI_SUPPORTED
 // CrowPanel Advanced P4 MIPI-DSI panel. DSI pins are dedicated SoC peripherals.
 class DsiDisplay final : public hg::Display {

@@ -103,6 +103,35 @@ The USB-C port is the S3's own USB Serial/JTAG, so flashing and the serial conso
 4. **Speaker:** replies are clear and loud enough (`set volume 80`); no hiss between replies.
 5. **Buttons:** BOOT holds to talk, PLUS cancels, and holding PLUS for 2 s starts a new conversation.
 
+## Waveshare ESP32-S3-Touch-LCD-4B
+
+Board option `waveshare-touch-lcd-4b` targets the 4-inch, 480×480 Waveshare panel with 16 MB flash and 8 MB octal PSRAM. This is an experimental voice and status-screen port. Hold the screen or BOOT to talk, and swipe down to cancel. The microphones are onboard; spoken replies require an 8 Ω speaker or compatible module attached to the speaker connector. The display shows Gadget's ready, listening, thinking and speaking states, replies, and agent cards.
+
+For an always-on Hermes host reachable through Tailscale, `waveshare-touch-lcd-4b-tailnet` builds the optional experimental [tailnet client](tailnet.md). It uses the same board ID and OTA partition layout. Keep the standard build until the Hermes gateway is running on the remote host and the board has a tailnet auth key.
+
+| Part | Connection |
+|---|---|
+| ST7701 RGB LCD | DE 17, VSYNC 3, HSYNC 46, PCLK 9; data 40/41/42/2/1/21/8/18/45/38/39/10/11/12/13/14; active-low backlight GPIO 4 |
+| LCD commands and reset | TCA9554 at 0x20: 3-wire CS P0, SDA P1, SCL P2; LCD reset P7 |
+| GT911 touch | I²C SDA 47, SCL 48; reset P5 and interrupt P6 on the TCA9554; address 0x5D |
+| ES8311 and ES7210 | Shared I²C bus; I²S MCLK 5, BCLK 16, WS 7, DOUT 6, DIN 15; NS4150B speaker amplifier enable P3 |
+| AXP2101 power manager | Shared I²C bus at 0x34; read-only battery, USB power, and charge status |
+| BOOT | GPIO 0 |
+
+The port leaves the IMU and RTC unused until their behavior is checked on a physical board. With a battery fitted, `set battery_display both` on the USB console or **Battery and power** in device settings shows its level in the title bar. The percentage depends on a valid PMIC gauge reading; check the Power page before treating it as a remaining-runtime estimate. USB charging state also comes from the AXP2101. The LCD command sequence and pin map follow the [Waveshare BSP at fd97775d](https://github.com/waveshareteam/Waveshare-ESP32-components/tree/fd97775dc0454748f80cc2af7117c480c464b31f/bsp/esp32_s3_touch_lcd_4b), credited in [THIRD_PARTY_NOTICES](../THIRD_PARTY_NOTICES.md).
+
+Back up the entire 16 MB flash before installing the first test image. From `firmware/esp32`, build with `pio run -e waveshare-touch-lcd-4b`; flash only after identifying the board's serial port and saving that backup. The USB-UART connector carries the serial console, while the S3 USB connector is another flashing path.
+
+### First flash: what to check
+
+1. Confirm the boot log identifies `waveshare-esp32-s3-touch-lcd-4b`, initializes the ST7701 display and detects the GT911, ES8311 and ES7210.
+2. Check that the setup or ready screen is legible, the colors are right, and brightness 10 through 100 increases visibly.
+3. Hold and release each corner and the center of the touch screen. Confirm touches land on the displayed controls; swipe down to cancel.
+4. Record speech and confirm Hermes receives the right transcript. Play a reply through the attached audio module and check for clear sound and correct amplifier on/off behavior.
+5. Join Wi-Fi, pair with Hermes, complete a voice turn, and check a reply card and a confirmation prompt.
+
+Record the board revision, firmware commit and results in [hardware validation](hardware-validation.md) before treating this profile as verified.
+
 ## Waveshare ESP32-S3-Touch-LCD-1.83
 
 Board option `waveshare-touch-lcd-183`, for the Waveshare ESP32-S3-Touch-LCD-1.83 (SKUs 32790 and 32791; the `-EN` SKU is the same hardware): an ESP32-S3R8 with 16 MB flash and 8 MB octal PSRAM, a 1.83" 240×284 ST7789P panel over SPI, a CST816D touchscreen, an ES8311 speaker codec, an ES7210 microphone ADC, an AXP2101 power manager, a QMI8658 IMU, a PCF85063 RTC and a TF card slot. This port is experimental. It has not been run on a board.

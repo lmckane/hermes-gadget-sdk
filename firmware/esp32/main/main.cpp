@@ -764,6 +764,9 @@ extern "C" void app_main(void) {
   if (!audio_power) ESP_LOGE(TAG, "audio supply unavailable");
   if (board.sticks3) g_codec_speaker.board_pa = [](bool on) { g_sticks3.set_amplifier(on); };
   if (board.stopwatch) g_codec_speaker.board_pa = [](bool on) { g_stopwatch.set_amplifier(on); };
+#if CONFIG_HG_BOARD_WS_ESP32S3_TOUCH_LCD_4B
+  g_codec_speaker.board_pa = [](bool on) { hgp::ws4b_set_amplifier(on); };
+#endif
 #if SOC_MIPI_DSI_SUPPORTED
   if (board.tab5) g_codec_speaker.board_pa = [](bool on) { hgp::tab5_set_amplifier(on); };
 #endif

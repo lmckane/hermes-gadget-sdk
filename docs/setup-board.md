@@ -14,6 +14,7 @@ Have these ready:
 | Supported board | Controls and audio |
 |---|---|
 | [Waveshare ESP32-S3-LCD-1.54](hardware.md#waveshare-esp32-s3-lcd-154) | BOOT to talk, PLUS to cancel; onboard microphones and speaker |
+| [Waveshare ESP32-S3-Touch-LCD-4B](hardware.md#waveshare-esp32-s3-touch-lcd-4b) | Hold the screen or BOOT to talk, swipe down to cancel; onboard microphones and an external speaker connector; experimental source build |
 | [Waveshare ESP32-S3-Touch-AMOLED-1.75](hardware.md#esp32-s3-touch-amoled-175) | Hold the screen to talk, swipe down to cancel; microphones and a speaker output |
 | [Waveshare ESP32-S3-Touch-AMOLED-1.75C](hardware.md#esp32-s3-touch-amoled-175c) | Hold the screen to talk, swipe down to cancel; onboard microphones and speaker; experimental |
 | [Waveshare ESP32-S3-Touch-AMOLED-2.06](hardware.md#esp32-s3-touch-amoled-206) | Hold the screen or BOOT to talk, swipe down to cancel; onboard microphones and speaker; experimental |

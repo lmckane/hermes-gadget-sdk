@@ -92,6 +92,8 @@ namespace {
 #define HG_BOARD_NAME "opengnd-s1"
 #elif CONFIG_HG_BOARD_WS_ESP32S3_TOUCH_LCD_183
 #define HG_BOARD_NAME "waveshare-esp32-s3-touch-lcd-1.83"
+#elif CONFIG_HG_BOARD_WS_ESP32S3_TOUCH_LCD_4B
+#define HG_BOARD_NAME "waveshare-esp32-s3-touch-lcd-4b"
 #elif CONFIG_HG_BOARD_ESP32_CYD
 #define HG_BOARD_NAME "esp32-2432s028-cyd"
 #elif CONFIG_HG_BOARD_AI_PASSPORT
@@ -1525,6 +1527,56 @@ BoardConfig make() {
   b.buttons = {0, -1, -1, -1};
   b.talk_label = "BOOT";
   b.cancel_label = "Swipe down";
+  return b;
+}
+#elif CONFIG_HG_BOARD_WS_ESP32S3_TOUCH_LCD_4B
+// Hardware pin map and panel timing: Waveshare 4B BSP at fd97775dc0454748f80cc2af7117c480c464b31f.
+BoardConfig make() {
+  BoardConfig b{};
+  b.name = kBoardName;
+  b.lcd.enabled = true;
+  b.lcd.width = 480;
+  b.lcd.height = 480;
+  b.lcd.swap_xy = false;
+  b.lcd.mirror_x = false;
+  b.lcd.mirror_y = false;
+  b.lcd.invert = false;
+  b.lcd.backlight = 4;
+  b.lcd.backlight_invert = true;
+  b.lcd.bus.type = LcdBus::Type::Rgb;
+  b.lcd.rgb.de = 17;
+  b.lcd.rgb.vsync = 3;
+  b.lcd.rgb.hsync = 46;
+  b.lcd.rgb.pclk = 9;
+  const int rgb_data[16] = {40, 41, 42, 2, 1, 21, 8, 18, 45, 38, 39, 10, 11, 12, 13, 14};
+  for (int i = 0; i < 16; ++i) b.lcd.rgb.data[i] = rgb_data[i];
+  b.lcd.rgb.i2c_expander = 0x20;
+  b.lcd.rgb.tca9554_command_bus = true;
+  b.lcd.rgb.swap_red_blue = false;
+  b.lcd.rgb.pclk_hz = 12000000;
+  b.lcd.rgb.timings = {8, 50, 10, 8, 20, 10, false, false, false, false, false};
+  b.i2c = {47, 48, 400000};
+  b.codec.enabled = true;
+  b.codec.mclk = 5;
+  b.codec.bclk = 16;
+  b.codec.ws = 7;
+  b.codec.dout = 6;
+  b.codec.din = 15;
+  b.codec.speaker_pa = true;  // NS4150B enable is expander P3, not an ESP32 GPIO
+  b.axp2101 = true;  // Read battery, USB and charge status; leave PMIC settings unchanged.
+  b.touch.enabled = true;
+  b.touch.controller = TouchController::Gt911;
+  b.touch.addr = 0x5d;
+  b.touch.width = 480;
+  b.touch.height = 480;
+  b.touch.ppi = 170;  // 480 pixels across a 4-inch glass
+  b.buttons = {0, -1, -1, -1};
+  b.talk_label = "BOOT";
+  b.cancel_label = "Swipe down";
+#if CONFIG_HG_TAILNET
+  b.tailnet = true;
+#endif
+  // RTC/IMU remain disabled pending a physical validation pass.
   return b;
 }
 #elif CONFIG_HG_BOARD_CROWPANEL_21

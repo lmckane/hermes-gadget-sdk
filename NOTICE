@@ -498,3 +498,8 @@ components/opengnd_lcd_hil, with MADCTL (0x36) changed because esp_lcd sets the
 orientation. port_opengnd_s1.cpp is adapted from components/opengnd_board_power:
 the early latch, the watchdog supervisor and the power-off keys, without its
 reboot and USB download gestures or its deep sleep after a power-off.
+
+Waveshare ESP32-S3-Touch-LCD-4B panel initialization values and hardware facts
+were adapted from Waveshare-ESP32-components at commit
+fd97775dc0454748f80cc2af7117c480c464b31f (Apache License 2.0, Waveshare).
+The license text is in LICENSES/Waveshare-ESP32-components-4B.txt.

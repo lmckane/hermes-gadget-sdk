@@ -1,0 +1,5 @@
+{
+  "title": "Waveshare ESP32-S3-Touch-LCD-4B",
+  "summary": "480x480 touch panel with dual microphones and speaker connector. Experimental; attach a speaker for voice replies.",
+  "docs": "docs/hardware.md#waveshare-esp32-s3-touch-lcd-4b"
+}

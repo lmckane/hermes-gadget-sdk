@@ -33,6 +33,9 @@ if(IDF_TARGET STREQUAL "esp32s3")
     if(CONFIG_HG_BOARD_OPENGND_S1)
         list(APPEND HG_CORES3_CAMERA_SOURCES "port_opengnd_s1.cpp")
     endif()
+    if(CONFIG_HG_BOARD_WS_ESP32S3_TOUCH_LCD_4B)
+        list(APPEND HG_CORES3_CAMERA_REQUIRES esp_io_expander_tca9554)
+    endif()
 endif()
 # ST7701 panels need additional command-bus drivers. The S31's ST7262 uses
 # ESP-IDF's bare RGB panel driver without those components.

@@ -25,6 +25,10 @@
 #include "esp_log.h"
 #if !CONFIG_IDF_TARGET_ESP32S31
 #include "crowpanel_st7701_init.hpp"
+#if CONFIG_HG_BOARD_WS_ESP32S3_TOUCH_LCD_4B
+#include "esp_io_expander_tca9554.h"
+#include "ws4b_st7701_init.hpp"
+#endif
 #endif
 #include "freertos/task.h"
 
@@ -32,6 +36,35 @@ namespace hgp {
 namespace {
 const char* TAG = "hg.lcd.rgb";
 constexpr ledc_channel_t kBacklightChannel = LEDC_CHANNEL_1;
+#if CONFIG_HG_BOARD_WS_ESP32S3_TOUCH_LCD_4B
+esp_io_expander_handle_t g_ws4b_expander = nullptr;
+
+bool ws4b_set(uint32_t pin, bool high) {
+  return esp_io_expander_set_level(g_ws4b_expander, pin, high ? 1 : 0) == ESP_OK;
+}
+
+bool ws4b_command_bus_begin(i2c_master_bus_handle_t bus) {
+  if (esp_io_expander_new_i2c_tca9554(bus, ESP_IO_EXPANDER_I2C_TCA9554_ADDRESS_000,
+                                       &g_ws4b_expander) != ESP_OK) return false;
+  constexpr auto kOutputs = IO_EXPANDER_PIN_NUM_3 | IO_EXPANDER_PIN_NUM_5 |
+                            IO_EXPANDER_PIN_NUM_6 | IO_EXPANDER_PIN_NUM_7;
+  if (esp_io_expander_set_dir(g_ws4b_expander, kOutputs, IO_EXPANDER_OUTPUT) != ESP_OK) return false;
+  // P3 keeps the speaker amplifier quiet; P6 selects the GT911's 0x5d address.
+  if (!ws4b_set(IO_EXPANDER_PIN_NUM_3, false) ||
+      !ws4b_set(IO_EXPANDER_PIN_NUM_6, false) ||
+      !ws4b_set(IO_EXPANDER_PIN_NUM_5, false)) return false;
+  vTaskDelay(pdMS_TO_TICKS(20) + 1);
+  if (!ws4b_set(IO_EXPANDER_PIN_NUM_5, true)) return false;
+  vTaskDelay(pdMS_TO_TICKS(200) + 1);
+  if (esp_io_expander_set_dir(g_ws4b_expander, IO_EXPANDER_PIN_NUM_6, IO_EXPANDER_INPUT) != ESP_OK)
+    return false;
+  if (!ws4b_set(IO_EXPANDER_PIN_NUM_7, false)) return false;
+  vTaskDelay(pdMS_TO_TICKS(20) + 1);
+  if (!ws4b_set(IO_EXPANDER_PIN_NUM_7, true)) return false;
+  vTaskDelay(pdMS_TO_TICKS(120) + 1);
+  return true;
+}
+#endif
 #if !CONFIG_IDF_TARGET_ESP32S31
 uint8_t expander_output = 0xff;
 #endif
@@ -58,6 +91,13 @@ bool expander_set(i2c_master_dev_handle_t dev, uint8_t bit, bool high) {
 
 }  // namespace
 
+#if CONFIG_HG_BOARD_WS_ESP32S3_TOUCH_LCD_4B
+void ws4b_set_amplifier(bool on) {
+  if (g_ws4b_expander && !ws4b_set(IO_EXPANDER_PIN_NUM_3, on))
+    ESP_LOGW(TAG, "4B speaker amplifier update failed");
+}
+#endif
+
 bool RgbDisplay::on_color_done(esp_lcd_panel_handle_t, const esp_lcd_rgb_panel_event_data_t*, void* ctx) {
   BaseType_t woken = pdFALSE;
   xSemaphoreGiveFromISR(static_cast<RgbDisplay*>(ctx)->done_, &woken);
@@ -70,7 +110,7 @@ bool RgbDisplay::begin(const LcdConfig& cfg, i2c_master_bus_handle_t i2c_bus) {
   // The ST7701 powers and resets through a PCF8574 expander; the ILI6122 needs
   // no power, reset or enable line.
 #if !CONFIG_IDF_TARGET_ESP32S31
-  if (st7701) {
+  if (st7701 && !cfg.rgb.tca9554_command_bus) {
     if (!i2c_bus || cfg.rgb.i2c_expander < 0) return false;
     i2c_device_config_t expander_cfg = {};
     expander_cfg.dev_addr_length = I2C_ADDR_BIT_LEN_7;
@@ -128,6 +168,22 @@ bool RgbDisplay::begin(const LcdConfig& cfg, i2c_master_bus_handle_t i2c_bus) {
   esp_lcd_panel_io_handle_t cmd_io = nullptr;
   if (st7701) {
     spi_line_config_t lines = {};
+#if CONFIG_HG_BOARD_WS_ESP32S3_TOUCH_LCD_4B
+    if (cfg.rgb.tca9554_command_bus) {
+      if (!i2c_bus || !ws4b_command_bus_begin(i2c_bus)) {
+        ESP_LOGE(TAG, "4B command expander init failed");
+        return false;
+      }
+      lines.cs_io_type = IO_TYPE_EXPANDER;
+      lines.cs_expander_pin = IO_EXPANDER_PIN_NUM_0;
+      lines.scl_io_type = IO_TYPE_EXPANDER;
+      lines.scl_expander_pin = IO_EXPANDER_PIN_NUM_2;
+      lines.sda_io_type = IO_TYPE_EXPANDER;
+      lines.sda_expander_pin = IO_EXPANDER_PIN_NUM_1;
+      lines.io_expander = g_ws4b_expander;
+    } else
+#endif
+    {
     lines.cs_io_type = IO_TYPE_GPIO;
     lines.cs_gpio_num = static_cast<gpio_num_t>(cfg.rgb.cmd_cs);
     lines.scl_io_type = IO_TYPE_GPIO;
@@ -135,6 +191,7 @@ bool RgbDisplay::begin(const LcdConfig& cfg, i2c_master_bus_handle_t i2c_bus) {
     lines.sda_io_type = IO_TYPE_GPIO;
     lines.sda_gpio_num = static_cast<gpio_num_t>(cfg.rgb.cmd_sda);
     lines.io_expander = nullptr;
+    }
     esp_lcd_panel_io_3wire_spi_config_t io_cfg = ST7701_PANEL_IO_3WIRE_SPI_CONFIG(lines, 0);
     if (esp_lcd_new_panel_io_3wire_spi(&io_cfg, &cmd_io) != ESP_OK) {
       ESP_LOGE(TAG, "3-wire ST7701 panel IO init failed");
@@ -190,11 +247,17 @@ bool RgbDisplay::begin(const LcdConfig& cfg, i2c_master_bus_handle_t i2c_bus) {
     vendor.rgb_config = &rgb_cfg;
     vendor.init_cmds = kCrowPanelInitCommands;
     vendor.init_cmds_size = sizeof(kCrowPanelInitCommands) / sizeof(kCrowPanelInitCommands[0]);
+#if CONFIG_HG_BOARD_WS_ESP32S3_TOUCH_LCD_4B
+    if (cfg.rgb.tca9554_command_bus) {
+      vendor.init_cmds = kWs4bInitCommands;
+      vendor.init_cmds_size = sizeof(kWs4bInitCommands) / sizeof(kWs4bInitCommands[0]);
+    }
+#endif
     vendor.flags.auto_del_panel_io = 0;
-    vendor.flags.mirror_by_cmd = 1;
+    vendor.flags.mirror_by_cmd = cfg.rgb.tca9554_command_bus ? 0 : 1;
     esp_lcd_panel_dev_config_t panel_cfg = {};
     panel_cfg.reset_gpio_num = GPIO_NUM_NC;
-    panel_cfg.rgb_ele_order = LCD_RGB_ELEMENT_ORDER_BGR;
+    panel_cfg.rgb_ele_order = cfg.rgb.tca9554_command_bus ? LCD_RGB_ELEMENT_ORDER_RGB : LCD_RGB_ELEMENT_ORDER_BGR;
     panel_cfg.bits_per_pixel = 16;
     panel_cfg.vendor_config = &vendor;
     io_ = cmd_io;

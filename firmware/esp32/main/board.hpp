@@ -43,6 +43,7 @@ struct RgbPanelConfig {
   int data[16] = {-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
   int cmd_cs = -1, cmd_sclk = -1, cmd_sda = -1;  // 3-wire SPI command bus (ST7701)
   int i2c_expander = -1;  // PCF8574 address; -1 when no expander is fitted
+  bool tca9554_command_bus = false;  // 4B: CS/SDA/SCL and reset are on a TCA9554
   // True when data[0..4] carry red (the 2.1's wiring), so flush() swaps red and
   // blue; false when they carry blue, which is esp_lcd's native RGB565.
   bool swap_red_blue = true;
