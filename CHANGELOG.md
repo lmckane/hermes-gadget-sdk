@@ -3,7 +3,7 @@
 ## Unreleased
 - The Touch-LCD-4B opens its agent picker by tapping the agent name and uses a right swipe to leave the picker or device settings. Its dashboard reads saved sessions from offered local agents before their plugin hooks load; tapping a local session requests a Hermes resume. Other machines still require a working authenticated Webapp connection for summaries and their own Gadget gateway for voice handoff.
 - Simplified the Touch-LCD-4B device menu to volume, brightness, and web/Wi-Fi access; added configurable short PWR presses while preserving its hardware long-hold shutdown; made its face selector explicitly choose the Hermes girl mascot, current agent portrait, or orb.
-- Double-buffered the Touch-LCD-4B RGB scanout to avoid partial UI tearing; hardware validation is pending.
+- A double-buffered Touch-LCD-4B RGB scanout attempt failed panel initialization on a physical board and was reverted; the earlier firmware was restored over OTA. Partial UI flicker remains under investigation.
 
 - Added an experimental Waveshare ESP32-S3-Touch-LCD-4B voice and display profile, with AXP2101 battery and charging reports.
 

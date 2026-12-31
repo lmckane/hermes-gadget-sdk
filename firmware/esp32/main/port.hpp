@@ -256,7 +256,6 @@ class RgbDisplay final : public hg::Display {
  private:
 #if SOC_LCD_RGB_SUPPORTED
   static bool on_color_done(esp_lcd_panel_handle_t panel, const esp_lcd_rgb_panel_event_data_t* edata, void* ctx);
-  static bool on_frame_done(esp_lcd_panel_handle_t panel, const esp_lcd_rgb_panel_event_data_t* edata, void* ctx);
 #endif
   LcdConfig cfg_{};
   esp_lcd_panel_io_handle_t io_ = nullptr;
@@ -265,8 +264,6 @@ class RgbDisplay final : public hg::Display {
   uint16_t* fb_ = nullptr;
   bool draw_failed_ = false;
   uint16_t* staging_ = nullptr;
-  uint16_t* scanout_[2] = {nullptr, nullptr};
-  uint8_t scanout_index_ = 0;
   SemaphoreHandle_t done_ = nullptr;
 };
 

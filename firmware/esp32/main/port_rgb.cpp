@@ -104,12 +104,6 @@ bool RgbDisplay::on_color_done(esp_lcd_panel_handle_t, const esp_lcd_rgb_panel_e
   return woken == pdTRUE;
 }
 
-bool IRAM_ATTR RgbDisplay::on_frame_done(esp_lcd_panel_handle_t, const esp_lcd_rgb_panel_event_data_t*, void* ctx) {
-  BaseType_t woken = pdFALSE;
-  xSemaphoreGiveFromISR(static_cast<RgbDisplay*>(ctx)->done_, &woken);
-  return woken == pdTRUE;
-}
-
 bool RgbDisplay::begin(const LcdConfig& cfg, i2c_master_bus_handle_t i2c_bus) {
   cfg_ = cfg;
   const bool st7701 = cfg.rgb.controller == RgbController::St7701;
@@ -161,14 +155,12 @@ bool RgbDisplay::begin(const LcdConfig& cfg, i2c_master_bus_handle_t i2c_bus) {
   }
   std::memset(fb_, 0, static_cast<size_t>(cfg.width) * cfg.height * sizeof(uint16_t));
   // Rows are packed here with red and blue swapped; allocated once, not per flush.
-#if !CONFIG_HG_BOARD_WS_ESP32S3_TOUCH_LCD_4B
   staging_ = static_cast<uint16_t*>(heap_caps_malloc(
       static_cast<size_t>(cfg.width) * cfg.height * sizeof(uint16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
   if (!staging_) {
     ESP_LOGE(TAG, "unable to allocate the %ux%u flush buffer in PSRAM", cfg.width, cfg.height);
     return false;
   }
-#endif
   done_ = xSemaphoreCreateBinary();
   if (!done_) return false;
 
@@ -244,12 +236,7 @@ bool RgbDisplay::begin(const LcdConfig& cfg, i2c_master_bus_handle_t i2c_bus) {
   rgb_cfg.timings.flags.pclk_active_neg = cfg.rgb.timings.pclk_active_neg;
   rgb_cfg.timings.flags.pclk_idle_high = cfg.rgb.timings.pclk_idle_high;
   // Allocate the RGB scanout framebuffer in PSRAM alongside the app framebuffer.
-  rgb_cfg.num_fbs =
-#if CONFIG_HG_BOARD_WS_ESP32S3_TOUCH_LCD_4B
-      2;
-#else
-      1;
-#endif
+  rgb_cfg.num_fbs = 1;
   rgb_cfg.flags.fb_in_psram = true;
   rgb_cfg.bounce_buffer_size_px = cfg.width * cfg.rgb.bounce_rows;
   if (!cfg.rgb.bounce_rows) rgb_cfg.dma_burst_size = 128;
@@ -283,20 +270,8 @@ bool RgbDisplay::begin(const LcdConfig& cfg, i2c_master_bus_handle_t i2c_bus) {
     if (!esp_ok(esp_lcd_new_rgb_panel(&rgb_cfg, &panel_), TAG, "esp_lcd_new_rgb_panel")) return false;
   }
   esp_lcd_rgb_panel_event_callbacks_t callbacks = {};
-#if CONFIG_HG_BOARD_WS_ESP32S3_TOUCH_LCD_4B
-  callbacks.on_frame_buf_complete = &RgbDisplay::on_frame_done;
-#else
   callbacks.on_color_trans_done = &RgbDisplay::on_color_done;
-#endif
   if (!esp_ok(esp_lcd_rgb_panel_register_event_callbacks(panel_, &callbacks, this), TAG, "esp_lcd_rgb_panel_register_event_callbacks")) return false;
-#if CONFIG_HG_BOARD_WS_ESP32S3_TOUCH_LCD_4B
-  void* next_fb = nullptr;
-  void* other_fb = nullptr;
-  if (!esp_ok(esp_lcd_rgb_panel_get_frame_buffer(panel_, 2, &next_fb, &other_fb), TAG,
-              "esp_lcd_rgb_panel_get_frame_buffer")) return false;
-  scanout_[0] = static_cast<uint16_t*>(next_fb);
-  scanout_[1] = static_cast<uint16_t*>(other_fb);
-#endif
   void* scanout_fb = nullptr;
   if (!esp_ok(esp_lcd_rgb_panel_get_frame_buffer(panel_, 1, &scanout_fb), TAG, "esp_lcd_rgb_panel_get_frame_buffer")) return false;
   ESP_LOGI(TAG, "RGB scanout framebuffer allocated at %p", scanout_fb);
@@ -341,26 +316,6 @@ hg::DisplayInfo RgbDisplay::info() const {
 
 void RgbDisplay::flush(uint16_t y0, uint16_t y1) {
   if (y0 >= y1 || !panel_) return;
-#if CONFIG_HG_BOARD_WS_ESP32S3_TOUCH_LCD_4B
-  // Each UI update starts from the complete application image. Render into the
-  // offline scanout frame; the RGB driver swaps it only at a frame boundary.
-  const uint8_t next = scanout_index_ ^ 1;
-  uint16_t* packed = scanout_[next];
-  if (!packed) return;
-  const size_t pixels = static_cast<size_t>(cfg_.width) * cfg_.height;
-  if (!cfg_.rgb.swap_red_blue) std::memcpy(packed, fb_, pixels * sizeof(uint16_t));
-  else for (size_t i = 0; i < pixels; ++i) packed[i] = swap_rgb565_red_blue(fb_[i]);
-  xSemaphoreTake(done_, 0);  // discard a frame completion from before this swap
-  const esp_err_t err = esp_lcd_panel_draw_bitmap(panel_, 0, 0, cfg_.width, cfg_.height, packed);
-  if (err != ESP_OK) {
-    if (!draw_failed_) ESP_LOGE(TAG, "RGB frame swap failed: %s (reported once)", esp_err_to_name(err));
-    draw_failed_ = true;
-    return;
-  }
-  if (xSemaphoreTake(done_, pdMS_TO_TICKS(100)) != pdTRUE)
-    ESP_LOGW(TAG, "RGB frame completion timed out");
-  scanout_index_ = next;
-#else
   uint16_t* packed = staging_;
   for (uint16_t row = y0; row < y1; ++row) {
     const size_t src = static_cast<size_t>(row) * cfg_.width;
@@ -385,7 +340,6 @@ void RgbDisplay::flush(uint16_t y0, uint16_t y1) {
   if (xSemaphoreTake(done_, pdMS_TO_TICKS(100)) != pdTRUE) {
     ESP_LOGW(TAG, "RGB flush completion timed out for y=%u..%u", y0, y1);
   }
-#endif
 }
 
 void RgbDisplay::set_backlight(uint8_t percent) {
