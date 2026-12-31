@@ -2099,7 +2099,9 @@ void Ui::draw_hero(Canvas& c, const UiModel& m) {
   const int size = g.size, mx = g.x, my = g.y;
   if (m.simple_device_ui) {
     uint16_t dot = m.link == Link::Online ? kGreen : m.link == Link::Offline ? kRed : kYellow;
-    c.fill_circle(w / 2, std::max(y0 + 3 * s, my - 3 * s), std::max(2, s + 1), dot);
+    // The 4B's 192 px mascot starts around y=115. Keep the status light near
+    // y=80, like the original round Gadget UI, instead of hugging her hair.
+    c.fill_circle(w / 2, y0 + 16 * s, std::max(2, s + 1), dot);
   }
   if (m.minimal_face) {
     draw_orb(c, mx + size / 2, my + size / 2, size, m);
