@@ -3076,6 +3076,7 @@ void App::update_model() {
   m.shift_step = -1;  // the clock's own minute; a round of resting widgets sets its own below
   m.hero = false;
   m.name_target = false;
+  m.simple_device_ui = profile_.simple_settings;
   m.caption_lines = 1;
   m.scroll = scroll_;
   m.level = level_;
@@ -3414,6 +3415,9 @@ void App::update_model() {
     // While it is spoken, the face talks over the reply's latest two lines, where they fit.
     if (interpret_) {
       interpret_text(m);  // the translation is for the other person to read: never the caption
+    } else if (profile_.simple_settings && m.speaking) {
+      m.hero = true;
+      m.detail.clear();
     } else if (m.speaking && !reply_shown_ && ui_ && ui_->talk_caption_fits()) {
       m.hero = true;
       m.caption_lines = 2;
@@ -3453,10 +3457,13 @@ void App::update_model() {
       if (timing) m.detail = tr(Msg::TimerLeft, {timer_left_text()});
       if (switching) {
         m.name_target = profile_.touch_screen && (profile_.simple_settings || talk_mode_ == TalkMode::Hold || !touch_talk_);
-        m.detail = tr(profile_.touch_screen ? (profile_.simple_settings ? Msg::ProfileTap : Msg::ProfileSwipe)
-                                            : Msg::ProfileInSettings) +
-                   ((sessions || timing) ? "\n" + m.detail : "");
-        m.caption_lines = 2;
+        if (!profile_.simple_settings) {
+          m.detail = tr(profile_.touch_screen ? Msg::ProfileSwipe : Msg::ProfileInSettings) +
+                     ((sessions || timing) ? "\n" + m.detail : "");
+          m.caption_lines = 2;
+        } else if (sessions && !timing) {
+          m.detail = tr(Msg::AskMeAnything);
+        }
       }
       if (interpret_) {  // who speaks next and into what, in place of the greeting
         m.headline = interpret_label_;

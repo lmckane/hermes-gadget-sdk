@@ -152,6 +152,7 @@ struct UiModel {
   bool minimal_face = false;  // draw the minimal breathing voice orb / equalizer in place of the mascot
   uint8_t caption_lines = 1;  // hero: lines the detail may wrap to (then "..")
   bool name_target = false;   // hero: the caption sits in a panel that a tap opens the profile list from
+  bool simple_device_ui = false;  // Touch-LCD-4B's lighter navigation and status placement
   const mascot::Face* face = nullptr;  // drawn instead of the mascot; borrowed like `qr`
   // hero, on Ready, Thinking and Responding: the face's expression (face.set). Other screens ignore it.
   mascot::Expression expression = mascot::Expression::Neutral;

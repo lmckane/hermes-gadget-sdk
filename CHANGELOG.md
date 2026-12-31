@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Refined the Touch-LCD-4B home screen around the mascot: connection dot above the face, battery alone in the top bar, a plain tappable agent name, Hermes status while thinking, and no streaming reply snippets while speaking. Swipe up opens the short device Settings list; action rows omit the chevron. Added illustrated 4B controls to the README. The OTA build reached Ready with the ST7701 display initialized; visual and gesture checks are pending. A direct-scanout attempt failed panel initialization and was reverted before this build.
 - The Touch-LCD-4B opens its agent picker by tapping the agent name and uses a right swipe to leave the picker or device settings. Its dashboard reads saved sessions from offered local agents before their plugin hooks load; tapping a local session requests a Hermes resume. Other machines still require a working authenticated Webapp connection for summaries and their own Gadget gateway for voice handoff.
 - Simplified the Touch-LCD-4B device menu to volume, brightness, and web/Wi-Fi access; added configurable short PWR presses while preserving its hardware long-hold shutdown; made its face selector explicitly choose the Hermes girl mascot, current agent portrait, or orb.
 - A double-buffered Touch-LCD-4B RGB scanout attempt failed panel initialization on a physical board and was reverted; the earlier firmware was restored over OTA. Partial UI flicker remains under investigation.

@@ -1555,6 +1555,7 @@ BoardConfig make() {
   b.lcd.rgb.swap_red_blue = false;
   b.lcd.rgb.pclk_hz = 12000000;
   b.lcd.rgb.timings = {8, 50, 10, 8, 20, 10, false, false, false, false, false};
+  b.lcd.rgb.bounce_rows = 20;  // required for reliable 4B panel initialization
   b.i2c = {47, 48, 400000};
   b.codec.enabled = true;
   b.codec.mclk = 5;

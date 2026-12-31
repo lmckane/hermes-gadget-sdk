@@ -196,6 +196,10 @@ void TouchGestures::update(bool touching, int x, int y, uint32_t now_ms) {
       if (swiped_down) {
         state_ = State::Swipe;
         press(Button::Cancel);
+      } else if (app_.simple_touch_navigation() && app_.screen() == Screen::Ready &&
+                 -dy >= cfg_.swipe_px && std::abs(dx) < -dy) {
+        state_ = State::Ignored;
+        app_.open_settings();
       } else if (std::abs(dx) > cfg_.slop_px || std::abs(dy) > cfg_.slop_px) {
         // Neither a hold nor a downward swipe yet: a sideways one may open the profile grid (from
         // right to left) or the widgets (from left to right), or page the widgets; wait for a

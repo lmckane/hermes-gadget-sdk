@@ -22,6 +22,16 @@
 
 ## Choose your starting point
 
+### Waveshare Touch-LCD-4B quick guide
+
+The experimental [Touch-LCD-4B port](docs/hardware.md#waveshare-esp32-s3-touch-lcd-4b) uses the BOOT button for voice. Hold BOOT or the screen to speak, then release to send. The web settings page can turn screen touch to talk off, leaving BOOT as the only voice trigger. The top bar shows battery level; a dot above the mascot shows the connection state.
+
+| Ready | Thinking | Speaking |
+|---|---|---|
+| ![Hermes mascot ready screen](docs/images/4b/ready-reference.png) | ![Hermes checking a request](docs/images/4b/thinking-reference.png) | ![Hermes speaking](docs/images/4b/speaking-reference.png) |
+
+These user-provided captures show the mascot and voice states that guide the 4B layout; the 4B also has its own top bar. Tap the agent name to choose an agent. Swipe **down** for sessions or **up** for volume, brightness, and **Web settings & Wi-Fi**. Swipe **right** to leave the agent picker or Settings. Open **Web settings & Wi-Fi** to see the device's local address and a one-time code; from a phone or computer on the same network, use that page to set appearance, the Hermes gateway, and button behavior. A finished reply appears in full after Hermes stops speaking.
+
 | I have a board | I want to try it first | I want to build with it |
 |---|---|---|
 | [Open the browser installer](https://adolanium.github.io/hermes-gadget-sdk/installer.html) | [Start the desktop simulator](docs/desktop.md) | [Explore the SDK](docs/development.md) |

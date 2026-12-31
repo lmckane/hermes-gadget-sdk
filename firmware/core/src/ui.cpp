@@ -742,7 +742,8 @@ void Ui::draw_frame(const UiModel& m) {
       hash_[i] = hashes[i];
     }
     uint32_t stat = Hash().val(m.screen).add(m.headline).add(m.detail).add(m.yes).add(m.no).val(m.caption_lines)
-                        .val(m.name_target).val(m.minimal_face).add(m.face ? m.face->hash : std::string()).get();
+                        .val(m.name_target).val(m.minimal_face).val(m.simple_device_ui ? m.link : Link::Offline)
+                        .add(m.face ? m.face->hash : std::string()).get();
     uint32_t anim = hero_anim_key(m);
     int y0 = y_header, y1 = y_bottom;
     bool redraw = !valid_ || !hero_valid_ || stat != hero_static_;
@@ -830,6 +831,12 @@ void Ui::draw_top(Canvas& c, const UiModel& m) {
     c.fill_rect(0, layout_.top_h - 1, w, 1, kBorder);
   }
   const int pad = 4 * s + panel_.corner_inset;
+  if (m.simple_device_ui) {
+    const int battery_x = w - pad - (m.battery >= 0 ? battery_width(m) : 0);
+    if (m.battery >= 0) draw_battery(c, m, battery_x, layout_.top_h / 2);
+    c.text_ui(pad, ty, fit_ui(m.title, std::max(0, battery_x - pad - 3 * s), sf), sf, kText);
+    return;
+  }
   const int label_w = Canvas::text_ui_width(label, sf);
   const int label_x = w - pad - label_w;
   c.text_ui(label_x, ty, label, sf, kDim);
@@ -1419,6 +1426,11 @@ Ui::Rect Ui::name_rect(const UiModel& m) const {
   if (!m.name_target || !m.hero) return {};
   const int s = layout_.scale;
   const HeroGeom g = hero_geom(m);
+  if (m.simple_device_ui) {
+    const int w = std::min(info_.width - 4 * s,
+                           std::max(touch_px_ * 2, Canvas::text_ui_width(m.headline, head_font()) + 8 * s));
+    return {(info_.width - w) / 2, g.caption_y - s, w, g.name_h};
+  }
   // The headline and the cue under it, padded to a finger's height.
   return {2 * s, g.caption_y - s, info_.width - 4 * s, g.name_h};
 }
@@ -1790,7 +1802,7 @@ void Ui::draw_settings(Canvas& c, const UiModel& m, int y0, int y1) {
       }
       case SettingRow::Kind::Action:
         ctrl_x = right - Canvas::text_ui_width(">", sf);
-        c.text_ui(ctrl_x, cy - sf_h / 2, ">", sf, sel ? kAccent : kFaint);
+        if (!m.simple_device_ui) c.text_ui(ctrl_x, cy - sf_h / 2, ">", sf, sel ? kAccent : kFaint);
         break;
     }
     c.text_ui(text_x, ty, fit_ui(row.label, std::max(0, ctrl_x - 3 * s - text_x), bf), bf, kText);
@@ -2085,6 +2097,10 @@ void Ui::draw_hero(Canvas& c, const UiModel& m) {
 
   const HeroGeom g = hero_geom(m);
   const int size = g.size, mx = g.x, my = g.y;
+  if (m.simple_device_ui) {
+    uint16_t dot = m.link == Link::Online ? kGreen : m.link == Link::Offline ? kRed : kYellow;
+    c.fill_circle(w / 2, std::max(y0 + 3 * s, my - 3 * s), std::max(2, s + 1), dot);
+  }
   if (m.minimal_face) {
     draw_orb(c, mx + size / 2, my + size / 2, size, m);
   } else {
@@ -2132,13 +2148,13 @@ void Ui::draw_hero(Canvas& c, const UiModel& m) {
     if (expression(m) != mascot::Expression::Neutral) draw_mark(c, m, mark_rect(g, a));
   }
 
-  if (const Rect r = name_rect(m); r.w) {
+  if (const Rect r = name_rect(m); r.w && !m.simple_device_ui) {
     const int nr = std::max(4, 4 * s);
     c.fill_round_rect(r.x, r.y, r.w, r.h, nr, kSurface);
     c.text_ui(name_marker_x(), r.y + (r.h - slh) / 2, "v", sf, kAccent);
   }
   // Caption: crisp SemiBold headline, then warm sandstone detail lines, centred.
-  const int max_head_w = m.name_target ? std::max(20, 2 * (name_marker_x() - 2 * s) - w) : w - 6 * s;
+  const int max_head_w = m.name_target && !m.simple_device_ui ? std::max(20, 2 * (name_marker_x() - 2 * s) - w) : w - 6 * s;
   int cy = g.caption_y + std::max(0, g.name_h - (hlh + slh + s)) / 2;
   text_fit_center(c, w / 2, cy, m.headline, max_head_w, hf, caption_color(m.screen));
   cy += hlh;
