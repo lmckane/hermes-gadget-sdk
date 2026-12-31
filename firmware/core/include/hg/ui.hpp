@@ -452,6 +452,10 @@ class Ui {
   System* clock_ = nullptr;
   uint64_t flush_us_ = 0;
   uint32_t bands_ = 0;
+  // The 4B holds a complete framebuffer: collect a frame's changed rows so a
+  // transition reaches the RGB scanout in one copy instead of several bands.
+  bool defer_flush_ = false;
+  int deferred_y0_ = 0, deferred_y1_ = 0;
   uint64_t input_at_ = 0;
   bool input_pending_ = false;
   // Round panels: the edge ring's band per panel row (up to two runs of pixels), the rows the

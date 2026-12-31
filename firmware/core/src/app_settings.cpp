@@ -103,7 +103,7 @@ void App::settings_input(Button button, bool pressed) {
     }
     if (button != Button::Cancel) return;
   }
-  if (button == Button::Cancel && !pressed && profile_.cancel_back) {
+  if (button == Button::Cancel && !pressed && (profile_.cancel_back || profile_.simple_settings)) {
     if (hardware_check_ != HardwareCheck::None) {
       stop_hardware_check();
       check_result_ = tr(i18n::Msg::CheckStopped);

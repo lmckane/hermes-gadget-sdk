@@ -6214,6 +6214,59 @@ TEST("dashboard: touch boards open it with a swipe down") {
   CHECK_EQ(r.app.model().hint, std::string("Swipe down to close"));
 }
 
+TEST("4B: incremental swipes open Settings and open then close sessions") {
+  auto p = Rig::touch_profile();
+  p.simple_settings = true;
+  p.talk_key = true;
+  Rig r(p);
+  r.fake.make_panel(480, 480);
+  r.bring_online(true);
+  r.server(kDashboard);
+  hg::TouchGestures touch(r.app);
+  auto swipe_vertical = [&](int start_y, int travel) {
+    touch.update(true, 200, start_y, r.fake.clock);
+    for (int i = 1; i <= 5; ++i) {
+      r.advance(10);
+      touch.update(true, 200, start_y + travel * i / 5, r.fake.clock);
+    }
+    touch.update(false, 0, 0, r.fake.clock);
+  };
+  CHECK(r.app.screen() == hg::Screen::Ready);
+  swipe_vertical(220, -100);
+  CHECK(r.app.screen() == hg::Screen::Settings);
+  CHECK(!r.fake.mic_on);
+  touch.update(true, 120, 200, r.fake.clock);
+  for (int i = 1; i <= 5; ++i) {
+    r.advance(10);
+    touch.update(true, 120 + i * 20, 200, r.fake.clock);
+  }
+  touch.update(false, 0, 0, r.fake.clock);
+  CHECK(r.app.screen() == hg::Screen::Ready);
+  swipe_vertical(180, 100);
+  CHECK(r.app.screen() == hg::Screen::Dashboard);
+  swipe_vertical(180, 100);
+  CHECK(r.app.screen() == hg::Screen::Ready);
+  CHECK(!r.fake.mic_on);
+}
+
+TEST("4B: a screen transition flushes its complete framebuffer once") {
+  FakeHal panel;
+  panel.make_panel(480, 480);
+  hg::Ui ui(panel);
+  hg::UiModel m;
+  m.simple_device_ui = true;
+  m.screen = hg::Screen::Ready;
+  m.hero = true;
+  m.headline = "Hi, I'm Hermes";
+  ui.render(m);
+  CHECK_EQ(panel.flushes, 1);
+  m.screen = hg::Screen::Dashboard;
+  m.hero = false;
+  m.headline = "Sessions";
+  ui.render(m);
+  CHECK_EQ(panel.flushes, 2);
+}
+
 // ---------------------------------------------------------------------------
 // Language of the device's own text (hg/i18n.hpp)
 

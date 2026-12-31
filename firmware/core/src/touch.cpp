@@ -162,7 +162,9 @@ void TouchGestures::update(bool touching, int x, int y, uint32_t now_ms) {
         state_ = State::DashboardDrag;
       [[fallthrough]];
     case State::DashboardDrag:
-      if (dy > cfg_.swipe_px && dashboard_last_y_ == y0_) {
+      // Use total travel from touch-down, not the last scroll step: a real
+      // controller reports several smaller moves before reaching swipe_px.
+      if (dy >= cfg_.swipe_px && std::abs(dx) < dy) {
         state_ = State::Swipe;
         press(Button::Cancel);
       } else if (std::abs(y - dashboard_last_y_) >= 28) {
@@ -200,6 +202,11 @@ void TouchGestures::update(bool touching, int x, int y, uint32_t now_ms) {
                  -dy >= cfg_.swipe_px && std::abs(dx) < -dy) {
         state_ = State::Ignored;
         app_.open_settings();
+      } else if (app_.simple_touch_navigation() && app_.screen() == Screen::Ready &&
+                 dy < -cfg_.slop_px && std::abs(dx) < -dy) {
+        // Keep tracking a developing upward swipe without turning it into
+        // TALK or discarding it at the first slop-sized controller sample.
+        state_ = State::Up;
       } else if (std::abs(dx) > cfg_.slop_px || std::abs(dy) > cfg_.slop_px) {
         // Neither a hold nor a downward swipe yet: a sideways one may open the profile grid (from
         // right to left) or the widgets (from left to right), or page the widgets; wait for a
@@ -214,6 +221,12 @@ void TouchGestures::update(bool touching, int x, int y, uint32_t now_ms) {
         }
       } else {
         tick(now_ms);
+      }
+      break;
+    case State::Up:
+      if (app_.screen() == Screen::Ready && -dy >= cfg_.swipe_px && std::abs(dx) < -dy) {
+        state_ = State::Ignored;
+        app_.open_settings();
       }
       break;
     case State::Talk:

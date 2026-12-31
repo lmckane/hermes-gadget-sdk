@@ -596,6 +596,11 @@ void Ui::push(int y0, int y1) {
 }
 
 void Ui::send(int y0, int y1) {
+  if (defer_flush_) {
+    deferred_y0_ = std::min(deferred_y0_, y0);
+    deferred_y1_ = std::max(deferred_y1_, y1);
+    return;
+  }
   if (!stats_) {
     display_.flush(static_cast<uint16_t>(y0), static_cast<uint16_t>(y1));
     return;
@@ -619,14 +624,21 @@ void Ui::mark_input() {
 }
 
 void Ui::render(const UiModel& m) {
+  defer_flush_ = m.simple_device_ui && display_.framebuffer_rows() == 0;
+  deferred_y0_ = panel_.height;
+  deferred_y1_ = 0;
   if (!stats_) {
     draw_frame(m);
+    defer_flush_ = false;
+    if (deferred_y0_ < deferred_y1_) send(deferred_y0_, deferred_y1_);
     return;
   }
   flush_us_ = 0;
   bands_ = 0;
   const uint64_t t0 = clock_->now_us();
   draw_frame(m);
+  defer_flush_ = false;
+  if (deferred_y0_ < deferred_y1_) send(deferred_y0_, deferred_y1_);
   const uint64_t t1 = clock_->now_us();
   auto us = [](uint64_t d) { return static_cast<uint32_t>(std::min<uint64_t>(d, UINT32_MAX)); };
   stats_->add_frame(us(t1 - t0), us(flush_us_), bands_);
