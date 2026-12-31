@@ -840,6 +840,9 @@ extern "C" void app_main(void) {
   profile.frame_budget_us = CONFIG_HG_FRAME_BUDGET_US;
   profile.frame_log_ms = CONFIG_HG_FRAME_LOG_S * 1000u;
   profile.default_name = CONFIG_HG_DEFAULT_NAME;
+#if CONFIG_HG_BOARD_WS_ESP32S3_TOUCH_LCD_4B
+  profile.simple_settings = true;
+#endif
 #if CONFIG_SPIRAM
   profile.faces = esp_psram_is_initialized();
   // From PSRAM only, after the framebuffer: without room there, one-colour faces.

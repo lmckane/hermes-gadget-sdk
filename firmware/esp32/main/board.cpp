@@ -1555,6 +1555,7 @@ BoardConfig make() {
   b.lcd.rgb.swap_red_blue = false;
   b.lcd.rgb.pclk_hz = 12000000;
   b.lcd.rgb.timings = {8, 50, 10, 8, 20, 10, false, false, false, false, false};
+  b.lcd.rgb.bounce_rows = 0;  // direct PSRAM DMA with two complete scanout frames
   b.i2c = {47, 48, 400000};
   b.codec.enabled = true;
   b.codec.mclk = 5;
@@ -1564,6 +1565,7 @@ BoardConfig make() {
   b.codec.din = 15;
   b.codec.speaker_pa = true;  // NS4150B enable is expander P3, not an ESP32 GPIO
   b.axp2101 = true;  // Read battery, USB and charge status; leave PMIC settings unchanged.
+  b.axp_power_key = true;  // Short PWR press via PMIC IRQ; its hardware long hold still shuts down.
   b.touch.enabled = true;
   b.touch.controller = TouchController::Gt911;
   b.touch.addr = 0x5d;

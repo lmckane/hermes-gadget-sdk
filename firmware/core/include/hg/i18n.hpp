@@ -296,6 +296,7 @@ namespace hg::i18n {
   X(ProfileCantSwitch,      "Can't switch now") \
   X(ProfileGreeting,        "Hi, I'm {0}") \
   X(ProfileSwipe,           "Swipe to change") \
+  X(ProfileTap,             "Tap name to change") \
   X(ProfileInSettings,      "Change in Settings") \
   X(ProfileListTitle,       "Talk to") \
   X(ProfileListHint,        "Swipe down to go back") \

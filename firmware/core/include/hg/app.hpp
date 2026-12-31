@@ -68,6 +68,8 @@ struct DeviceProfile {
   // The screen stands in for the buttons (hold to talk, tap to answer yes,
   // swipe to cancel); on-screen hints are worded for touch.
   bool touch_screen = false;
+  // Keep only essential controls on boards with a companion LAN settings page.
+  bool simple_settings = false;
   // The touchscreen's pixels per inch, so tap targets are about 7 mm tall; 0 assumes kDefaultTouchPpi.
   uint16_t touch_ppi = 0;
   static constexpr uint16_t kDefaultTouchPpi = 200;
@@ -192,6 +194,10 @@ class App {
   // landed on it; a tap (a press that did not move) selects a row and changes it;
   // lift ends a drag, setting the slider's level.
   bool settings_list_live() const;
+  bool dashboard_list_live() const { return ui_ && model_.screen == Screen::Dashboard; }
+  bool simple_touch_navigation() const { return profile_.simple_settings; }
+  void dashboard_tap(int x, int y);
+  void dashboard_drag(int dy);
   // The list row under a point (-1: none), and the level the selected row's slider picks there (-1: off it).
   int settings_row_hit(int x, int y) const { return ui_ && settings_open() ? ui_->settings_row_hit(model_, x, y) : -1; }
   int settings_slider_hit(int x, int y) const {
@@ -764,6 +770,7 @@ class App {
   uint32_t clock_after_ms_ = 0;  // the `clock` setting: rest before the clock face, 0 = off
   bool clock_24h_ = true;        // the `time_format` setting
   bool clock_showing_ = false;   // the clock face is up (App::clock_tick)
+  std::string pwr_short_ = "screen";  // PMIC PWR key's short press; hardware long hold is independent
   uint32_t clock_rest_at_ = 0;   // when the last block on the clock ended; rest counts from the later of this and activity_at_
   bool wall_valid_ = false;      // the port knows the time of day (Hal::System::wall_time)
   WallTime wall_{};              // the last reading behind the clock face

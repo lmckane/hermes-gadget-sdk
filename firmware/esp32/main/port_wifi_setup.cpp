@@ -299,7 +299,7 @@ bool lan_request(httpd_req_t* req, const std::string& ip) {
 
 bool allowed_setting(std::string_view key) {
   for (const char* allowed : {"server", "name", "face_style", "agent_face", "animation", "battery_display", "brightness",
-                              "screen_timeout", "talk_mode", "touch_talk", "touch_wake", "wake_talk", "double_home", "volume"})
+                              "screen_timeout", "talk_mode", "touch_talk", "touch_wake", "wake_talk", "double_home", "pwr_short", "volume"})
     if (key == allowed) return true;
   return false;
 }
@@ -385,7 +385,7 @@ esp_err_t Wifi::settings_http(httpd_req_t* req) {
     result.set("server", hg::WifiNetworks::read_setting(*self->storage_, "server").value_or(""));
     hg::json::Value settings = hg::json::Value::object();
     for (const char* key : {"name", "face_style", "agent_face", "animation", "battery_display", "brightness",
-                            "screen_timeout", "talk_mode", "touch_talk", "touch_wake", "wake_talk", "double_home", "volume"})
+                            "screen_timeout", "talk_mode", "touch_talk", "touch_wake", "wake_talk", "double_home", "pwr_short", "volume"})
       settings.set(key, hg::WifiNetworks::read_setting(*self->storage_, key).value_or(""));
     result.set("settings", settings);
     hg::json::Value machines;

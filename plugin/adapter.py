@@ -813,6 +813,35 @@ class GadgetAdapter(BasePlatformAdapter, HubDelegate):
         logger.info("[%s] %s now talks to profile %s", self.name, session.device_id, profile)
         return None
 
+    async def on_session_select(self, session: DeviceSession, profile: str, session_id: str) -> None:
+        """Transfer a saved local conversation using Hermes's messaging resume command."""
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", session_id):
+            await session.send_notice("Session ID is invalid")
+            return
+        if not session.paired or self._busy(session.device_id):
+            await session.send_notice("Finish the current turn first")
+            return
+        offered = [dashboard.BOARD]
+        if self._switches(session):
+            offered += await self._offered_boards()
+        matches = [row for row in offered[0].sessions(*offered[1:], include_stored=True)
+                   if row.get("session_id") == session_id and row.get("profile") == profile]
+        if not matches:
+            await session.send_notice("Session is no longer available")
+            return
+        if session.profile != profile:
+            error = await self.select_profile(session, profile)
+            if error:
+                await session.send_notice(f"Cannot switch agent: {error}")
+                return
+            await session.send_profile()
+        if self._hub is None or self._hub.get(session.device_id) is not session or self._busy(session.device_id):
+            return
+        event = self._event(session, "session-select", f"/resume --all {session_id}",
+                            message_type=MessageType.TEXT)
+        if await self._forward(session, event):
+            await session.send_notice("Opening session")
+
     async def _reset_profile(self, session: DeviceSession) -> None:
         """Back to the default profile; questions from the old one go (Hermes times them out as denied)."""
         session.profile = "default"  # every state change happens before the first await
@@ -1194,7 +1223,13 @@ class GadgetAdapter(BasePlatformAdapter, HubDelegate):
         offered = [p["id"] for p in await asyncio.to_thread(self.profiles)]
         if self._dashboard_task is None:  # disconnect() began meanwhile and dropped every listener
             return []
-        return self._keep_boards([b for b in runtime.boards(offered) if b is not dashboard.BOARD])
+        live = {b._profile: b for b in runtime.boards(offered) if b is not dashboard.BOARD}
+        # Hermes loads a profile's plugin copy lazily. Its saved sessions are still visible
+        # before the first turn or before its hooks have registered in this process.
+        boards = [live.get(profile) or dashboard.stored_board(profile)
+                  for profile in offered if profile != dashboard.BOARD._profile]
+        self._keep_boards(list(live.values()))  # only running boards can wake the dashboard
+        return boards
 
     def _keep_boards(self, boards: List[dashboard.SessionBoard]) -> List[dashboard.SessionBoard]:
         """Listen to ``boards`` and our own board only: a profile taken off the offer, or a board

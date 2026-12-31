@@ -179,6 +179,27 @@ def test_each_profiles_copy_registers_its_board_by_profile(monkeypatch):
     assert runtime.boards(["ops"]) == [board]  # what the default profile's adapter reads for ops
 
 
+def test_stored_board_reads_an_offered_profile_without_loaded_hooks(tmp_path, monkeypatch):
+    from hermes_gadget_plugin import dashboard
+    from types import ModuleType
+    import sys
+
+    db = tmp_path / "state.db"
+    with sqlite3.connect(db) as conn:
+        conn.execute("CREATE TABLE sessions (id TEXT, title TEXT, source TEXT, last_activity_at REAL, "
+                     "started_at REAL, archived INTEGER, hidden INTEGER, parent_session_id TEXT, message_count INTEGER)")
+        conn.execute("INSERT INTO sessions VALUES ('ops-1234', 'Existing work', 'web', 100, 90, 0, 0, NULL, 2)")
+    package = ModuleType("hermes_cli")
+    package.__path__ = []
+    profiles = ModuleType("hermes_cli.profiles")
+    profiles.get_profile_dir = lambda profile: tmp_path
+    monkeypatch.setitem(sys.modules, "hermes_cli", package)
+    monkeypatch.setitem(sys.modules, "hermes_cli.profiles", profiles)
+    board = dashboard.stored_board("ops")
+    assert [(r["session_id"], r["profile"]) for r in board.sessions(include_stored=True)] == [
+        ("ops-1234", "ops")]
+
+
 # -- tiles -------------------------------------------------------------------------------------
 
 def test_tiles_are_set_listed_and_cleared_across_processes(tmp_path):

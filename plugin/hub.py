@@ -70,6 +70,10 @@ class HubDelegate:
         """Bind ``session`` to ``profile`` (set ``session.profile``); return None, or why not."""
         return "unknown"
 
+    async def on_session_select(self, session: "DeviceSession", profile: str, session_id: str) -> None:
+        """Ask the gateway to continue a session selected on the device."""
+        pass
+
     async def agent_name(self, session: "DeviceSession") -> str | None:
         """The name a paired device greets with in place of "Hermes" (``welcome.name``); None keeps "Hermes"."""
         return None
@@ -1655,6 +1659,13 @@ class DeviceHub:
         error = await self.delegate.select_profile(session, wanted) if isinstance(wanted, str) and wanted else "unknown"
         await session.send_profile(error)
 
+    async def _h_session_select(self, session: DeviceSession, msg: dict) -> None:
+        if not session.paired:
+            return
+        profile, session_id = msg.get("profile"), msg.get("session_id")
+        if isinstance(profile, str) and isinstance(session_id, str) and 0 < len(session_id) <= 128:
+            session.spawn(self.delegate.on_session_select(session, profile, session_id))
+
     _routes = {
         "text": _h_text,
         "audio.start": _h_audio_start,
@@ -1677,4 +1688,5 @@ class DeviceHub:
         "ota.done": _h_ota,
         "ota.error": _h_ota,
         "profile.select": _h_profile_select,
+        "session.select": _h_session_select,
     }

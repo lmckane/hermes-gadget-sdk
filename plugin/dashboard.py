@@ -142,16 +142,7 @@ class SessionBoard:
         # Hermes loads a copy of the plugin per profile, and a turn fires only its own profile's
         # hooks. A device switched to this profile reads this board too (adapter._push_dashboard).
         self._profile = getattr(ctx, "profile_name", None) or "default"
-        try:
-            if self._profile == "default":
-                from hermes_constants import get_hermes_home
-                home = Path(get_hermes_home())
-            else:
-                from hermes_cli.profiles import get_profile_dir
-                home = Path(get_profile_dir(self._profile))
-            self._state_db = home / "state.db"
-        except (ImportError, OSError):
-            self._state_db = None
+        self._state_db = profile_state_db(self._profile)
         runtime.add_board(self._profile, self)
 
     # -- reading ------------------------------------------------------------------------
@@ -212,6 +203,28 @@ class SessionBoard:
 
 
 BOARD = SessionBoard()  # this process's sessions; the plugin registers its hooks
+
+
+def profile_state_db(profile: str) -> Path | None:
+    """Locate a served profile's store even before that profile has loaded its plugin hooks."""
+    try:
+        if profile == "default":
+            from hermes_constants import get_hermes_home
+            home = Path(get_hermes_home())
+        else:
+            from hermes_cli.profiles import get_profile_dir
+            home = Path(get_profile_dir(profile))
+        return home / "state.db"
+    except (ImportError, OSError, ValueError):
+        return None
+
+
+def stored_board(profile: str) -> SessionBoard:
+    """Read-only fallback for an offered profile whose plugin copy is not running yet."""
+    board = SessionBoard()
+    board._profile = profile
+    board._state_db = profile_state_db(profile)
+    return board
 
 
 def _os_lock(fh) -> None:

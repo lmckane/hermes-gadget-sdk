@@ -1144,6 +1144,18 @@ int Ui::dash_rows() const {
   return std::max(1, (content_h - 4 * s) / row_h);
 }
 
+int Ui::dashboard_row_hit(const UiModel& m, int x, int y) const {
+  const int s = layout_.scale;
+  const int top = layout_.top_h + layout_.header_h + 2 * s;
+  const int height = Canvas::line_height_ui(body_font()) + 4 * s;
+  if (x < 3 * s || x >= info_.width - 3 * s || y < top) return -1;
+  const int visible = (y - top) / height;
+  if (visible >= dash_rows()) return -1;
+  const int first = std::max(0, std::min(m.scroll, std::max(0, static_cast<int>(m.dash.size()) - dash_rows())));
+  const int index = first + visible;
+  return index < static_cast<int>(m.dash.size()) ? index : -1;
+}
+
 // The dashboard: elevated warm charcoal cards per session or status tile, with
 // smooth AA state dots, crisp proportional labels and right-aligned values.
 void Ui::draw_dashboard(Canvas& c, const UiModel& m, int y0, int y1) {

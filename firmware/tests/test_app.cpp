@@ -7392,6 +7392,46 @@ TEST("faces: agent_face setting switches between the active profile and built-in
   CHECK_EQ(reboot.app.console("get agent_face"), std::string("@value {\"key\":\"agent_face\",\"value\":\"on\"}"));
 }
 
+TEST("simple settings board: web page owns appearance and the face choice is explicit") {
+  hg::DeviceProfile p = Rig::touch_profile();
+  p.simple_settings = true;
+  p.talk_key = true;
+  Rig r(p);
+  r.fake.backlight = true;
+  r.app.on_wifi_setup = [] { return std::string("Open http://192.168.1.10"); };
+  r.bring_online(true);
+  r.server(face_message("default", "agent1"));
+  CHECK(r.app.model().face == nullptr);  // Mascot means the built-in girl, even with an agent portrait.
+  CHECK_EQ(r.app.console("set face_style agent"), std::string("@ok face_style"));
+  CHECK(r.app.model().face && r.app.model().face->hash == "agent1");
+  CHECK_EQ(r.app.console("set face_style mascot"), std::string("@ok face_style"));
+  CHECK(r.app.model().face == nullptr);
+  CHECK_EQ(r.app.console("set face_style orb"), std::string("@ok face_style"));
+  CHECK(r.app.model().minimal_face);
+  CHECK(r.app.console("set pwr_short reset").rfind("@error", 0) == 0);
+  CHECK_EQ(r.app.console("set pwr_short settings"), std::string("@ok pwr_short"));
+  r.app.on_power_key();
+  CHECK(r.app.screen() == hg::Screen::Settings);
+  r.app.on_power_key();
+  CHECK(r.app.screen() != hg::Screen::Settings);
+  r.server(R"({"type":"dashboard","v":1,"sessions":[{"label":"default · notes","state":"idle"}]})");
+  CHECK_EQ(r.app.console("set pwr_short sessions"), std::string("@ok pwr_short"));
+  r.app.on_power_key();
+  CHECK(r.app.screen() == hg::Screen::Dashboard);
+  r.app.on_power_key();
+  CHECK(r.app.screen() == hg::Screen::Ready);
+  CHECK(r.app.open_settings());
+  const auto& rows = r.app.model().settings;
+  CHECK_EQ(rows.size(), size_t(4));
+  CHECK_EQ(rows[0].label, std::string("Speaker volume"));
+  CHECK_EQ(rows[1].label, std::string("Screen brightness"));
+  CHECK_EQ(rows[2].label, std::string("Web settings & Wi-Fi"));
+  CHECK_EQ(rows[3].label, std::string("Back to Hermes"));
+  r.app.on_button(hg::Button::Talk, true);
+  r.app.on_button(hg::Button::Talk, false);
+  CHECK_EQ(r.app.console("get volume"), std::string("@value {\"key\":\"volume\",\"value\":\"75\"}"));
+}
+
 TEST("faces: a malformed face shows the mascot") {
   Rig r;
   r.bring_online(true);

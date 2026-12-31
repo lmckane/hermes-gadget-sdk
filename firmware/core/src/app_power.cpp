@@ -125,6 +125,21 @@ void App::on_power_key() {
   if (overlay_ != Overlay::None) {
     dismiss_overlay();
     update_model();
+    if (profile_.simple_settings && pwr_short_ == "sessions") return;
+  }
+  if (profile_.simple_settings) {
+    if (pwr_short_ == "none") return;
+    if (pwr_short_ == "settings") { open_settings(); return; }
+    if (pwr_short_ == "sessions") {
+      if (dashboard_ready_ && paired_ && mode_ == Mode::Idle && !prompt_showing()) {
+        overlay_ = Overlay::Dashboard;
+        overlay_until_ = 0;
+        dash_scroll_ = 0;
+        page_at_ = now() + page_dwell_ms();
+        update_model();
+      }
+      return;
+    }
   }
   display_sleeping_ = true;
   apply_backlight();

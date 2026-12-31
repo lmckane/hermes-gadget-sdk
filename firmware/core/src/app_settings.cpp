@@ -19,6 +19,11 @@ bool App::settings_title_hit(int x, int y) const {
 
 // Steps over the items this board can't offer.
 bool App::menu_offered(Menu item) const {
+  if (profile_.simple_settings)
+    return item == Menu::Volume ? hal_.speaker != nullptr
+         : item == Menu::Brightness ? hal_.display != nullptr && hal_.display->info().has_backlight
+         : item == Menu::WifiSetup ? static_cast<bool>(on_wifi_setup)
+         : item == Menu::Back;
   switch (item) {
     case Menu::Profile: return agent_profiles_.size() > 1;
     case Menu::ProfileGrid: return has_profile_grid() && agent_profiles_.size() > 1 && hal_.display != nullptr;
@@ -130,7 +135,12 @@ void App::settings_input(Button button, bool pressed) {
   check_result_.clear();
   switch (menu_) {
     case Menu::Volume:
-      if (hal_.speaker) console("set volume " + std::to_string(volume_ >= 100 ? 0 : std::min(100, volume_ + 10)));
+      if (hal_.speaker) {
+        const int next = profile_.simple_settings
+                             ? (volume_ < 25 ? 25 : volume_ < 50 ? 50 : volume_ < 75 ? 75 : volume_ < 100 ? 100 : 0)
+                             : (volume_ >= 100 ? 0 : std::min(100, volume_ + 10));
+        console("set volume " + std::to_string(next));
+      }
       break;
     case Menu::Brightness:
       if (hal_.display && hal_.display->info().has_backlight) {
@@ -429,7 +439,8 @@ void App::settings_select(Menu item) {
 
 // Slider levels land on steps of 5, the steps a finger can pick on a small screen.
 void App::settings_set_level(int level) {
-  level = (level + 2) / 5 * 5;
+  const int step = profile_.simple_settings ? 25 : 5;
+  level = (level + step / 2) / step * step;
   if (menu_ == Menu::Volume) console("set volume " + std::to_string(level));
   else if (menu_ == Menu::Brightness) console("set brightness " + std::to_string(std::max(5, level)));
 }
@@ -662,8 +673,9 @@ void App::settings_item(Menu item, UiModel& m) const {
       m.body = tr(Msg::PowerOffIntro);
       break;
     case Menu::WifiSetup:
-      m.detail = tr(Msg::WifiSetup);
-      m.body = tr(Msg::WifiSetupIntro);
+      m.detail = profile_.simple_settings ? "Web settings & Wi-Fi" : std::string(tr(Msg::WifiSetup));
+      m.body = profile_.simple_settings ? "Show this gadget's web address and one-time code. When offline, set up Wi-Fi."
+                                        : std::string(tr(Msg::WifiSetupIntro));
       break;
     case Menu::Phone:
       m.detail = tr(Msg::PhoneApp);

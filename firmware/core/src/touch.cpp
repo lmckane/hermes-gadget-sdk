@@ -20,7 +20,8 @@ void TouchGestures::tick(uint32_t now_ms) {
   }
   // With touch_talk off a still finger stays Pending where TALK would record: its lift is a tap
   // that does nothing there, and it can still become a swipe down.
-  if (state_ == State::Pending && static_cast<int32_t>(now_ms - t0_) >= static_cast<int32_t>(cfg_.hold_ms) &&
+  const uint32_t hold_ms = on_name_ && app_.simple_touch_navigation() ? kTapMaxMs : cfg_.hold_ms;
+  if (state_ == State::Pending && static_cast<int32_t>(now_ms - t0_) >= static_cast<int32_t>(hold_ms) &&
       app_.touch_presses_talk()) {
     state_ = State::Talk;
     press(Button::Talk);
@@ -46,16 +47,20 @@ void TouchGestures::update(bool touching, int x, int y, uint32_t now_ms) {
       case State::Picker: app_.profile_tap(x0_, y0_); break;
       case State::List: app_.settings_tap(x0_, y0_); break;
       case State::ListDrag: app_.settings_lift(); break;
+      case State::Dashboard: app_.dashboard_tap(x0_, y0_); break;
       case State::Camera: app_.camera_tap(); break;
       case State::Choice:  // a tap picks; a finger that rested on the glass picks nothing
         if (static_cast<int32_t>(now_ms - t0_) < static_cast<int32_t>(kTapMaxMs)) app_.choice_tap(x0_, y0_, now_ms - t0_);
         break;
       case State::Side:  // a sideways swipe: travel enough, and more sideways than down or up
         if (std::abs(dx_) >= cfg_.swipe_px && std::abs(dx_) > 2 * std::abs(dy_)) {
-          if (in_picker_) app_.profile_page_step(dx_ < 0 ? 1 : -1);  // the next page comes in from the right
+          if (in_picker_) {
+            if (dx_ > 0 && app_.simple_touch_navigation()) { press(Button::Cancel); release(Button::Cancel); }
+            else app_.profile_page_step(dx_ < 0 ? 1 : -1);
+          }
           else if (app_.widgets_showing()) app_.widget_step(dx_ > 0 ? 1 : -1);  // further left, or back towards Ready
           else if (app_.widgets_open()) break;  // a question or an alert came over them meanwhile
-          else if (dx_ < 0) app_.open_profile_picker();  // from right to left, as the grid's next page
+          else if (dx_ < 0 && app_.profile_swipe_opens()) app_.open_profile_picker();
           else app_.open_widgets();  // from left to right: the widgets lie to the left of Ready
         }
         break;
@@ -79,12 +84,14 @@ void TouchGestures::update(bool touching, int x, int y, uint32_t now_ms) {
               : app_.choice_touch_live() ? State::Choice
               : !from_clock_ && app_.settings_title_hit(x, y) ? State::Settings
               : app_.settings_list_live() ? State::List
+              : app_.dashboard_list_live() ? State::Dashboard
               : app_.camera_tap_live() ? State::Camera
               : State::Pending;
     if (state_ == State::List) app_.settings_press(x, y);
     on_name_ = !from_clock_ && state_ == State::Pending && app_.profile_name_hit(x, y);
     x0_ = x;
     y0_ = y;
+    dashboard_last_y_ = y;
     t0_ = now_ms;
     return;
   }
@@ -134,12 +141,35 @@ void TouchGestures::update(bool touching, int x, int y, uint32_t now_ms) {
       break;
     case State::ChoiceScroll: app_.choice_drag(dy); break;
     case State::List:  // still a tap until the finger leaves the slop
+      if (app_.simple_touch_navigation() && dx >= cfg_.swipe_px && dx > 2 * std::abs(dy)) {
+        state_ = State::Swipe;
+        press(Button::Cancel);
+        break;
+      }
       if (std::abs(dx) > cfg_.slop_px || std::abs(dy) > cfg_.slop_px) {
         state_ = State::ListDrag;
         app_.settings_drag(x, y);
       }
       break;
-    case State::ListDrag: app_.settings_drag(x, y); break;
+    case State::ListDrag:
+      if (app_.simple_touch_navigation() && dx >= cfg_.swipe_px && dx > 2 * std::abs(dy)) {
+        state_ = State::Swipe;
+        press(Button::Cancel);
+      } else app_.settings_drag(x, y);
+      break;
+    case State::Dashboard:
+      if (std::abs(dx) > cfg_.slop_px || std::abs(dy) > cfg_.slop_px)
+        state_ = State::DashboardDrag;
+      [[fallthrough]];
+    case State::DashboardDrag:
+      if (dy > cfg_.swipe_px && dashboard_last_y_ == y0_) {
+        state_ = State::Swipe;
+        press(Button::Cancel);
+      } else if (std::abs(y - dashboard_last_y_) >= 28) {
+        app_.dashboard_drag(y < dashboard_last_y_ ? 1 : -1);
+        dashboard_last_y_ = y;
+      }
+      break;
     case State::Camera:  // tap to act; a swipe down leaves (or cancels the countdown)
       if (swiped_down) {
         state_ = State::Swipe;
@@ -153,7 +183,7 @@ void TouchGestures::update(bool touching, int x, int y, uint32_t now_ms) {
       dx_ = dx, dy_ = dy;
       break;
     case State::Settings:
-      if (swiped_down) {
+      if (swiped_down || (app_.simple_touch_navigation() && dx >= cfg_.swipe_px && dx > 2 * std::abs(dy))) {
         state_ = State::Swipe;
         press(Button::Cancel);
       } else if (std::abs(dx) > cfg_.slop_px || std::abs(dy) > cfg_.slop_px) {

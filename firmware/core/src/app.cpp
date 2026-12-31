@@ -94,7 +94,7 @@ constexpr uint32_t kBackoffMs[] = {1000, 2000, 4000, 8000, 15000, 30000};
 constexpr size_t kBackoffSteps = sizeof(kBackoffMs) / sizeof(kBackoffMs[0]);
 
 const char* const kSettingKeys[] = {"name", "server", "token", "talk_mode", "volume", "brightness", "screen_timeout", "battery_display", "battery_estimate", "language", "wifi_ssid", "wifi_pass",
-                                    "face_down_sleep", "clock", "time_format", "touch_wake", "battery_alert", "battery_alert_sound", "charging_notice", "charging_sound", "charged_notice", "charged_sound", "double_home", "wake_talk", "touch_talk", "profile_grid", "wifi_deep_sleep", "animation", "face_style", "agent_face", "sd_log", "link"};
+                                    "face_down_sleep", "clock", "time_format", "touch_wake", "battery_alert", "battery_alert_sound", "charging_notice", "charging_sound", "charged_notice", "charged_sound", "double_home", "wake_talk", "touch_talk", "profile_grid", "wifi_deep_sleep", "animation", "face_style", "agent_face", "pwr_short", "sd_log", "link"};
 
 // NVS limits storage keys to 15 characters; keep the public setting name unchanged.
 std::string_view setting_storage_key(std::string_view key) {
@@ -272,11 +272,13 @@ void App::load_settings() {
   touch_wake_ = !profile_.wake_key || setting("touch_wake", "on") != "off";
   double_home_ = setting("double_home", "on") != "off";
   wake_talk_ = setting("wake_talk", "off") == "on";
+  pwr_short_ = setting("pwr_short", "screen");
   touch_talk_ = !profile_.talk_key || setting("touch_talk", "on") != "off";
   wifi_deep_sleep_ = setting("wifi_deep_sleep", "on") != "off";
   animation_ = setting("animation", "on") != "off";
-  minimal_face_ = setting("face_style", "mascot") == "orb";
-  agent_face_ = setting("agent_face", "on") != "off";
+  const std::string face_style = setting("face_style", "mascot");
+  minimal_face_ = face_style == "orb";
+  agent_face_ = profile_.simple_settings ? face_style == "agent" : setting("agent_face", "on") != "off";
   sd_log_ = setting("sd_log", "off") == "on";
   {
     const int grid = std::atoi(setting("profile_grid", "9").c_str());
@@ -1158,7 +1160,7 @@ bool App::open_profile_picker() {
 }
 
 bool App::profile_swipe_opens() const {
-  return profile_.touch_screen && !display_sleeping_ && model_.screen == Screen::Ready && !settings_open() &&
+  return profile_.touch_screen && !profile_.simple_settings && !display_sleeping_ && model_.screen == Screen::Ready && !settings_open() &&
          can_switch_profile();
 }
 
@@ -1572,7 +1574,8 @@ void App::h_dashboard(const json::Value& m) {
                               : state == "busy"  ? tr(i18n::Msg::DashBusy)
                               : state == "idle"  ? tr(i18n::Msg::DashIdle)
                                                  : state;
-    rows.push_back({s["label"].as_string(), shown, tone(state), false});
+    rows.push_back({s["label"].as_string(), shown, tone(state), false,
+                    s["session_id"].as_string(), s["profile"].as_string(), s["machine"].as_string()});
   }
   if (rows.size() == 1) rows.push_back({tr(i18n::Msg::NoSessions), "", DashRow::Tone::Dim, false});
   const json::Value& tiles = m["tiles"];
@@ -1635,6 +1638,33 @@ void App::h_dashboard(const json::Value& m) {
     widget_index_ = std::min(widget_index_, static_cast<int>(widgets_.size()) - 1);
   }
   if (ui_) dash_scroll_ = std::min(dash_scroll_, std::max(0, static_cast<int>(dash_rows_.size()) - ui_->dash_rows()));
+}
+
+void App::dashboard_tap(int x, int y) {
+  if (!dashboard_list_live()) return;
+  const int index = ui_->dashboard_row_hit(model_, x, y);
+  if (index < 0 || static_cast<size_t>(index) >= dash_rows_.size()) return;
+  const DashRow& row = dash_rows_[static_cast<size_t>(index)];
+  if (row.session_id.empty()) return;
+  if (!row.machine.empty()) {
+    profile_notice("Connect to " + row.machine + " to continue this session");
+    update_model();
+    return;
+  }
+  json::Value msg = proto::message("session.select");
+  msg.set("session_id", row.session_id);
+  msg.set("profile", row.profile);
+  if (send(msg)) {
+    dismiss_overlay();
+    profile_notice("Opening session");
+  }
+  update_model();
+}
+
+void App::dashboard_drag(int rows) {
+  if (!dashboard_list_live() || !ui_) return;
+  scroll_body(rows);
+  update_model();
 }
 
 void App::h_image_start(const json::Value& m) {
@@ -3422,9 +3452,9 @@ void App::update_model() {
       const bool timing = timer_running_;
       if (timing) m.detail = tr(Msg::TimerLeft, {timer_left_text()});
       if (switching) {
-        // In tap-to-talk mode a tap records, so the name is no target there, unless the touchscreen doesn't talk.
-        m.name_target = profile_.touch_screen && (talk_mode_ == TalkMode::Hold || !touch_talk_);
-        m.detail = tr(profile_.touch_screen ? Msg::ProfileSwipe : Msg::ProfileInSettings) +
+        m.name_target = profile_.touch_screen && (profile_.simple_settings || talk_mode_ == TalkMode::Hold || !touch_talk_);
+        m.detail = tr(profile_.touch_screen ? (profile_.simple_settings ? Msg::ProfileTap : Msg::ProfileSwipe)
+                                            : Msg::ProfileInSettings) +
                    ((sessions || timing) ? "\n" + m.detail : "");
         m.caption_lines = 2;
       }
@@ -3746,10 +3776,13 @@ std::string App::console(std::string_view raw, bool usb, uint32_t phone_generati
       return "@error wifi_deep_sleep must be on or off";
     if (key == "animation" && !value.empty() && value != "on" && value != "off")
       return "@error animation must be on or off";
-    if (key == "face_style" && !value.empty() && value != "mascot" && value != "orb")
-      return "@error face_style must be mascot or orb";
+    if (key == "face_style" && !value.empty() && value != "mascot" && value != "agent" && value != "orb")
+      return "@error face_style must be mascot, agent or orb";
     if (key == "agent_face" && !value.empty() && value != "on" && value != "off")
       return "@error agent_face must be on or off";
+    if (key == "pwr_short" && !value.empty() && value != "screen" && value != "sessions" &&
+        value != "settings" && value != "none")
+      return "@error pwr_short must be screen, sessions, settings or none";
     if (key == "sd_log" && !value.empty() && value != "on" && value != "off")
       return "@error sd_log must be on or off";
     if (key == "profile_grid" && !value.empty() && value != "4" && value != "6" && value != "9" && value != "16")

@@ -79,9 +79,14 @@ const char* screen_name(Screen s);
 // A heading has only a label and starts a section.
 struct DashRow {
   enum class Tone : uint8_t { Dim, Busy, Waiting, Good, Warn, Bad };
+  DashRow(std::string text = {}, std::string detail = {}, Tone state = Tone::Dim,
+          bool is_heading = false, std::string sid = {}, std::string agent = {}, std::string host = {})
+      : label(text), value(detail), tone(state), heading(is_heading),
+        session_id(sid), profile(agent), machine(host) {}
   std::string label, value;
   Tone tone = Tone::Dim;
   bool heading = false;
+  std::string session_id, profile, machine;  // only session rows are selectable
 };
 
 // A home-screen widget: data the host set, drawn over the whole panel.
@@ -272,6 +277,7 @@ class Ui {
   int body_cols(const UiModel& m) const;
   // Dashboard rows that fit the content band.
   int dash_rows() const;
+  int dashboard_row_hit(const UiModel& model, int x, int y) const;
   // A structured card: whether the model is one, the lines it has (the body's, then its items) and
   // how many fit under its progress bar; the pixels a module of a code gets in the content band
   // (0: the code does not fit), and the largest code version that fits there (0: none).
