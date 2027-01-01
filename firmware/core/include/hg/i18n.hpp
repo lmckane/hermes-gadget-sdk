@@ -190,6 +190,7 @@ namespace hg::i18n {
   X(NoNetwork,              "No network") \
   X(WaitingForWifi,         "Waiting for Wi-Fi") \
   X(ConfigureWifiSerial,    "configure Wi-Fi via serial") \
+  X(SwipeUpForWifiSetup,    "Swipe up for Wi-Fi setup") \
   X(Authenticating,         "Authenticating") \
   X(ConnectingToHermes,     "Connecting to Hermes") \
   X(ConnectError,           "Error: {0}") \

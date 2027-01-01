@@ -182,6 +182,7 @@ const Entry kJapanese[] = {
     {Msg::NoNetwork, "ネットワークなし"},
     {Msg::WaitingForWifi, "Wi-Fi 接続待ち"},
     {Msg::ConfigureWifiSerial, "シリアルで Wi-Fi を設定"},
+    {Msg::SwipeUpForWifiSetup, "上にスワイプして Wi-Fi を設定"},
     {Msg::Authenticating, "認証中"},
     {Msg::ConnectingToHermes, "Hermes に接続中"},
     {Msg::ConnectError, "エラー: {0}"},

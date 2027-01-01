@@ -178,6 +178,7 @@ const Entry kGerman[] = {
     {Msg::NoNetwork, "Kein Netz"},
     {Msg::WaitingForWifi, "Warte auf WLAN"},
     {Msg::ConfigureWifiSerial, "WLAN seriell einrichten"},
+    {Msg::SwipeUpForWifiSetup, "Nach oben für WLAN-Einrichtung"},
     {Msg::Authenticating, "Anmeldung läuft"},
     {Msg::ConnectingToHermes, "Verbinde mit Hermes"},
     {Msg::ConnectError, "Fehler: {0}"},

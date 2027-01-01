@@ -6259,6 +6259,7 @@ TEST("4B: swipe up opens device Settings without Wi-Fi or Hermes") {
   r.bring_online(true);
   r.app.on_network(false, "Wi-Fi lost");
   CHECK(r.app.screen() == hg::Screen::Offline);
+  CHECK_EQ(r.app.model().hint, std::string("Swipe up for Wi-Fi setup"));
   hg::TouchGestures touch(r.app);
   touch.update(true, 200, 220, r.fake.clock);
   for (int i = 1; i <= 5; ++i) {

@@ -101,7 +101,7 @@ TEST("4B: idle action stays visible below the mascot and updates with controls")
     last = y + 1;
   }
   CHECK(first >= 370);
-  CHECK(last <= 405);
+  CHECK(last <= 425);
   CHECK(first < last);
 }
 

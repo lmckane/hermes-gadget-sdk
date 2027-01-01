@@ -182,6 +182,7 @@ const Entry kChinese[] = {
     {Msg::NoNetwork, "无网络"},
     {Msg::WaitingForWifi, "正在等待 Wi-Fi"},
     {Msg::ConfigureWifiSerial, "通过串口配置 Wi-Fi"},
+    {Msg::SwipeUpForWifiSetup, "上滑设置 Wi-Fi"},
     {Msg::Authenticating, "正在认证"},
     {Msg::ConnectingToHermes, "正在连接 Hermes"},
     {Msg::ConnectError, "错误：{0}"},

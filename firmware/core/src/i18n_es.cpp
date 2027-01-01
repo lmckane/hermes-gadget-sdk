@@ -177,6 +177,7 @@ const Entry kSpanish[] = {
     {Msg::NoNetwork, "Sin red"},
     {Msg::WaitingForWifi, "Esperando Wi-Fi"},
     {Msg::ConfigureWifiSerial, "configura Wi-Fi por serie"},
+    {Msg::SwipeUpForWifiSetup, "Desliza arriba para configurar Wi-Fi"},
     {Msg::Authenticating, "Autenticando"},
     {Msg::ConnectingToHermes, "Conectando a Hermes"},
     {Msg::ConnectError, "Error: {0}"},

@@ -290,7 +290,8 @@ void draw_face(Canvas& c, int x, int y, const mascot::Bitmap& b, const mascot::F
 bool simple_hero_hint(const UiModel& m) {
   return m.simple_device_ui && m.hero &&
          (m.screen == Screen::Ready || m.screen == Screen::Listening ||
-          m.screen == Screen::Thinking || m.screen == Screen::Responding);
+          m.screen == Screen::Thinking || m.screen == Screen::Responding ||
+          m.screen == Screen::Offline);
 }
 
 // Everything that changes hero pixels between frames, and nothing else, so
@@ -1934,10 +1935,11 @@ Ui::HeroGeom Ui::hero_geom(const UiModel& m) const {
     const int dot_r = std::max(2, s + 1);
     const int dot_gap = 12 * s + dot_r;
     const int action_gap = 6 * s;
-    const int group_h = dot_r + dot_gap + g.size + 3 * s + hlh + slh + action_gap + slh;
-    const int top = (info_.height - group_h) / 2 - 2 * s;
+    const int detail_lines = std::max(1, static_cast<int>(g.detail.size()));
+    const int group_h = dot_r + dot_gap + g.size + 3 * s + hlh + detail_lines * slh + action_gap + slh;
+    const int top = (info_.height - group_h) / 2 + 3 * s;
     g.y = top + dot_r + dot_gap;
-    g.hint_y = g.y + g.size + 3 * s + hlh + slh + action_gap;
+    g.hint_y = g.y + g.size + 3 * s + hlh + detail_lines * slh + action_gap;
   }
   g.caption_y = g.y + g.size + 3 * s;
   g.buttons_y = g.caption_y + ch + 3 * s;

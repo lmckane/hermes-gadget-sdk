@@ -3238,7 +3238,8 @@ void App::update_model() {
     m.caption_lines = 2;
     m.headline = tr(Msg::NoNetwork);
     m.detail = network_detail_.empty() ? std::string(tr(Msg::WaitingForWifi)) : network_detail_;
-    m.hint = tr(Msg::ConfigureWifiSerial);
+    m.hint = profile_.simple_settings ? std::string(tr(Msg::SwipeUpForWifiSetup))
+                                      : tr(Msg::ConfigureWifiSerial);
   } else if ((phase_ == Phase::Connecting || phase_ == Phase::Handshake) && !held) {
     m.screen = Screen::Connecting;
     m.hero = true;
