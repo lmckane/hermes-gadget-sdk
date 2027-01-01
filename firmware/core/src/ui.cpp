@@ -287,7 +287,7 @@ void draw_face(Canvas& c, int x, int y, const mascot::Bitmap& b, const mascot::F
   }
 }
 
-bool simple_hero_hint(const UiModel& m) {
+bool simple_hero_home(const UiModel& m) {
   return m.simple_device_ui && m.hero &&
          (m.screen == Screen::Ready || m.screen == Screen::Listening ||
           m.screen == Screen::Thinking || m.screen == Screen::Responding ||
@@ -762,8 +762,7 @@ void Ui::draw_frame(const UiModel& m) {
     }
     uint32_t stat = Hash().val(m.screen).add(m.headline).add(m.detail).add(m.yes).add(m.no).val(m.caption_lines)
                         .val(m.name_target).val(m.minimal_face).val(m.simple_device_ui ? m.link : Link::Offline)
-                        .add(m.face ? m.face->hash : std::string())
-                        .add(simple_hero_hint(m) ? m.hint : std::string()).get();
+                        .add(m.face ? m.face->hash : std::string()).get();
     uint32_t anim = hero_anim_key(m);
     int y0 = y_header, y1 = y_bottom;
     bool redraw = !valid_ || !hero_valid_ || stat != hero_static_;
@@ -854,7 +853,10 @@ void Ui::draw_top(Canvas& c, const UiModel& m) {
   if (m.simple_device_ui) {
     const int battery_x = w - pad - (m.battery >= 0 ? battery_width(m) : 0);
     if (m.battery >= 0) draw_battery(c, m, battery_x, layout_.top_h / 2);
-    c.text_ui(pad, ty, fit_ui(m.title, std::max(0, battery_x - pad - 3 * s), sf), sf, kText);
+    const int r = std::max(2, s + 1);
+    const int dot_x = battery_x - (m.battery >= 0 ? 3 * s : 0) - r;
+    c.fill_circle(dot_x, layout_.top_h / 2, r, dot);
+    c.text_ui(pad, ty, fit_ui(m.title, std::max(0, dot_x - r - pad - 3 * s), sf), sf, kText);
     return;
   }
   const int label_w = Canvas::text_ui_width(label, sf);
@@ -1928,19 +1930,9 @@ Ui::HeroGeom Ui::hero_geom(const UiModel& m) const {
   const int block = g.size + 3 * s + ch + buttons_h;
   g.x = (w - g.size) / 2;
   g.y = layout_.main_y + std::max(s, (layout_.main_h - block) / 2);
-  if (simple_hero_hint(m)) {
-    // Keep the status light, mascot, two caption lines and action as one
-    // centred group. Reserve the second caption line even while speaking so
-    // changing states does not make the mascot jump up and down.
-    const int dot_r = std::max(2, s + 1);
-    const int dot_gap = 12 * s + dot_r;
-    const int action_gap = 6 * s;
-    const int detail_lines = std::max(1, static_cast<int>(g.detail.size()));
-    const int group_h = dot_r + dot_gap + g.size + 3 * s + hlh + detail_lines * slh + action_gap + slh;
-    const int top = (info_.height - group_h) / 2 + 3 * s;
-    g.y = top + dot_r + dot_gap;
-    g.hint_y = g.y + g.size + 3 * s + hlh + detail_lines * slh + action_gap;
-  }
+  // On the square 4B, balance the mascot and caption between the header and
+  // footer, with a slight downward optical adjustment for the face artwork.
+  if (simple_hero_home(m)) g.y += 16;
   g.caption_y = g.y + g.size + 3 * s;
   g.buttons_y = g.caption_y + ch + 3 * s;
   return g;
@@ -2130,12 +2122,6 @@ void Ui::draw_hero(Canvas& c, const UiModel& m) {
 
   const HeroGeom g = hero_geom(m);
   const int size = g.size, mx = g.x, my = g.y;
-  if (m.simple_device_ui) {
-    uint16_t dot = m.link == Link::Online ? kGreen : m.link == Link::Offline ? kRed : kYellow;
-    const int dot_r = std::max(2, s + 1);
-    const int dot_y = simple_hero_hint(m) ? g.y - 12 * s - dot_r : y0 + 16 * s;
-    c.fill_circle(w / 2, dot_y, dot_r, dot);
-  }
   if (m.minimal_face) {
     draw_orb(c, mx + size / 2, my + size / 2, size, m);
   } else {
@@ -2198,11 +2184,6 @@ void Ui::draw_hero(Canvas& c, const UiModel& m) {
     cy += slh;
   }
 
-  // The 4B's visible round glass narrows at the bottom. Put its short action
-  // beneath the mascot, inside the hero area, rather than at the panel edge.
-  if (simple_hero_hint(m))
-    text_fit_center(c, w / 2, g.hint_y, m.hint, w - 6 * s, sf, kDim);
-
   // Tactile pill answer buttons (Prompt screen): TALK on the left, CANCEL on the right.
   if (!m.yes.empty() || !m.no.empty()) {
     const int bh = Canvas::line_height_ui(bf) + 5 * s, gap = 4 * s, margin = 4 * s;
@@ -2222,9 +2203,7 @@ void Ui::draw_bottom(Canvas& c, const UiModel& m) {
   const int s = layout_.scale;
   const UiFont sf = small_font();
   const int y0 = info_.height - layout_.bottom_h;
-  c.fill_rect(0, y0, info_.width, layout_.bottom_h,
-              panel_.round || simple_hero_hint(m) ? bg_ : kSurface);
-  if (simple_hero_hint(m)) return;
+  c.fill_rect(0, y0, info_.width, layout_.bottom_h, panel_.round ? bg_ : kSurface);
   if (!panel_.round) c.fill_rect(0, y0, info_.width, 1, kBorder);
   text_fit_center(c, info_.width / 2, y0 + std::max(0, (layout_.bottom_h - Canvas::line_height_ui(sf)) / 2), m.hint,
                   info_.width - 6 * s, sf, kDim);

@@ -78,7 +78,7 @@ void differing_rows(const std::vector<uint16_t>& a, const std::vector<uint16_t>&
   if (hi == 0) lo = 0;
 }
 
-TEST("4B: idle action stays visible below the mascot and updates with controls") {
+TEST("4B: idle action stays in the footer and updates with controls") {
   Panel p(480, 480);
   hg::Ui ui(p);
   auto m = hero(Screen::Ready, Expression::Neutral);
@@ -100,32 +100,33 @@ TEST("4B: idle action stays visible below the mascot and updates with controls")
     first = std::min(first, y);
     last = y + 1;
   }
-  CHECK(first >= 370);
-  CHECK(last <= 425);
+  CHECK(first >= 440);
+  CHECK(last <= 480);
   CHECK(first < last);
 }
 
-TEST("4B: status light and action frame a vertically centered hero") {
+TEST("4B: status light stays in the header beside the battery") {
   auto m = hero(Screen::Ready, Expression::Neutral);
   m.simple_device_ui = true;
   m.hint = "Hold the screen to talk";
+  m.battery = 55;
   const auto online = fresh(m, 480, 480);
   m.link = hg::Link::Offline;
   const auto offline = fresh(m, 480, 480);
-  m.link = hg::Link::Online;
-  m.hint.clear();
-  const auto no_action = fresh(m, 480, 480);
 
-  int light_top = 480, action_bottom = 0;
+  int light_left = 480, light_top = 480, light_bottom = 0;
   for (int y = 0; y < 480; ++y) {
     const auto row = static_cast<size_t>(y) * 480;
-    if (y < 150 && online[row + 240] != offline[row + 240]) light_top = std::min(light_top, y);
-    if (y > 340 && !std::equal(online.begin() + row, online.begin() + row + 480,
-                              no_action.begin() + row)) action_bottom = y + 1;
+    for (int x = 0; x < 480; ++x) {
+      if (online[row + x] == offline[row + x]) continue;
+      light_left = std::min(light_left, x);
+      light_top = std::min(light_top, y);
+      light_bottom = y + 1;
+    }
   }
-  CHECK(light_top < 150);
-  CHECK(action_bottom > 340);
-  CHECK(std::abs(light_top + action_bottom - 480) <= 24);
+  CHECK(light_left > 240);
+  CHECK(light_top < 40);
+  CHECK(light_bottom <= 40);
 }
 
 struct FaceHal : Panel, hg::AudioIn, hg::Transport, hg::Storage, hg::System {
