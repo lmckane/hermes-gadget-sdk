@@ -83,6 +83,9 @@ struct DeviceProfile {
   // the touchscreen be left out of talking (`touch_talk`); it can double-press home (`double_home`)
   // and talk from a dark screen (`wake_talk`). Boards without one hide all three.
   bool talk_key = true;
+  // Maximum start-to-start interval for a physical TALK double press. Larger
+  // touchscreen boards can allow a more deliberate BOOT double press.
+  uint16_t double_press_ms = 400;
   // Board-specific settings the console accepts besides the core ones. Changes
   // reach the port through App::on_setting_changed.
   std::vector<std::string> extra_settings;
@@ -157,7 +160,7 @@ class App {
   // Two presses of the TALK key (BOOT on most boards) this close together, start to start,
   // go home: the second press cancels what the first started, closes what is open and asks
   // Hermes for the default profile (the `double_home` setting). The first press acts at once.
-  static constexpr uint32_t kDoublePressMs = 400;
+  static constexpr uint32_t kDoublePressMs = 400;  // default for existing boards
   bool double_home() const { return double_home_; }
   // The `wake_talk` setting: a press of the TALK key on a dark screen lights it and talks at once
   // (holds to talk, or starts a tap-mode recording), instead of only waking it.

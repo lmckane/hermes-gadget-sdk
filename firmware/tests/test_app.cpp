@@ -9005,6 +9005,21 @@ TEST("double press: on the default profile it only goes home; slow presses each 
   slow.app.on_button(hg::Button::Talk, false);
 }
 
+TEST("double press: a board can allow a more deliberate physical double press") {
+  hg::DeviceProfile profile = Rig::touch_profile();
+  profile.double_press_ms = 650;
+  Rig r(profile);
+  r.bring_online_with_profiles(true, "ops");
+  press_talk(r, 80);
+  r.advance(420);  // 500 ms start to start: too slow for the usual 400 ms window.
+  r.app.on_button(hg::Button::Talk, true);
+  CHECK(r.app.screen() == hg::Screen::Ready);
+  const Value* select = r.fake.last("profile.select");
+  CHECK(select != nullptr);
+  if (select) CHECK_EQ((*select)["profile"].as_string(), std::string("default"));
+  r.app.on_button(hg::Button::Talk, false);
+}
+
 TEST("double press: in tap mode the second press throws the recording away instead of sending it") {
   Rig r;
   r.bring_online_with_profiles(true, "ops");

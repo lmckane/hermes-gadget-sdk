@@ -1979,7 +1979,7 @@ void App::on_button(Button button, bool pressed, bool touch) {
   // keeps its answers.
   const bool talk_key = button == Button::Talk && pressed && !touch;
   if (talk_key) {
-    const bool second = talk_key_armed_ && now() - talk_key_at_ <= kDoublePressMs;
+    const bool second = talk_key_armed_ && now() - talk_key_at_ <= profile_.double_press_ms;
     talk_key_armed_ = false;
     if (second && double_home_ && !alarm_ && !settings_open() && !grid_keys_live() &&
         !prompt_showing()) {  // the alarm takes the press

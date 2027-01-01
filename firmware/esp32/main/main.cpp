@@ -516,10 +516,24 @@ void dispatch(hg::App& app, hgp::Event& ev) {
     case EventType::Key:
       if (ev.len == sizeof(hgp::KeySample)) {
         const bool pressed = reinterpret_cast<const hgp::KeySample*>(ev.data)->pressed;
+#if CONFIG_HG_BOARD_WS_ESP32S3_TOUCH_LCD_4B
+        // The 4B's long PWR hold belongs to the PMIC. Act only after a short
+        // release so holding it to shut down never fires the configured action.
+        static bool pwr_down = false;
+        static uint32_t pwr_down_at = 0;
+        if (pressed) {
+          pwr_down = true;
+          pwr_down_at = g_system.now_ms();
+        } else if (pwr_down) {
+          pwr_down = false;
+          if (g_system.now_ms() - pwr_down_at < 2000) app.on_power_key();
+        }
+#else
         // Not CANCEL with `touch_cancel swipe`, but still a key that lights a dark screen
         // (DeviceProfile::wake_key): with touch_wake off it may be the only way back.
         if (g_key_cancel) app.on_button(hg::Button::Cancel, pressed);
         else if (pressed) app.wake_display();
+#endif
       }
       break;
     case EventType::Encoder:
@@ -842,6 +856,7 @@ extern "C" void app_main(void) {
   profile.default_name = CONFIG_HG_DEFAULT_NAME;
 #if CONFIG_HG_BOARD_WS_ESP32S3_TOUCH_LCD_4B
   profile.simple_settings = true;
+  profile.double_press_ms = 650;
 #endif
 #if CONFIG_SPIRAM
   profile.faces = esp_psram_is_initialized();

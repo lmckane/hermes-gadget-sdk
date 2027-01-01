@@ -1565,7 +1565,9 @@ BoardConfig make() {
   b.codec.din = 15;
   b.codec.speaker_pa = true;  // NS4150B enable is expander P3, not an ESP32 GPIO
   b.axp2101 = true;  // Read battery, USB and charge status; leave PMIC settings unchanged.
-  b.axp_power_key = true;  // Short PWR press via PMIC IRQ; its hardware long hold still shuts down.
+  // PWRON also reaches TCA9554 P4 as SYS_OUT, high while held. Read the actual
+  // key level so short-press actions can wait for release; AXP handles power off.
+  b.pwr_key = {true, 0x20, 4, true};
   b.touch.enabled = true;
   b.touch.controller = TouchController::Gt911;
   b.touch.addr = 0x5d;

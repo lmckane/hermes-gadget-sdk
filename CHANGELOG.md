@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Read the Touch-LCD-4B PWR key from its TCA9554 input and run configured short-press actions on release; give BOOT double presses 650 ms on this board.
 - Shortened the Touch-LCD-4B's temporary web settings code to eight easy-to-read characters.
 - The Touch-LCD-4B shows its setting-aware talk, send, stop, or reply instruction in the bottom footer of its square screen. Its RGB driver now swaps complete scanout frames while retaining bounce-buffer DMA, with a 30-row refill window; a physical check found less idle flicker.
 - Fixed the Touch-LCD-4B's incremental upward swipe into Settings, including when Wi-Fi or Hermes is disconnected, right swipe out of Settings, and downward swipe out of Sessions. Screen transitions collect changed rows and flush them to the RGB panel once per UI frame; the user confirmed the Sessions swipes work.
