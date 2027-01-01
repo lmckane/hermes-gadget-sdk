@@ -30,6 +30,19 @@ std::string random_hex(size_t bytes) {
   return out;
 }
 
+std::string random_settings_code() {
+  // Eight easy-to-read characters retain 40 random bits. O, I, 0 and 1 are
+  // omitted so the on-screen code is easier to enter on a phone.
+  constexpr char alphabet[] = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+  static_assert(sizeof(alphabet) == 33);
+  uint8_t random[8];
+  esp_fill_random(random, sizeof(random));
+  std::string code;
+  code.reserve(sizeof(random));
+  for (uint8_t byte : random) code += alphabet[byte & 31];
+  return code;
+}
+
 esp_err_t error_response(httpd_req_t* req, const char* status, const std::string& message) {
   httpd_resp_set_status(req, status);
   httpd_resp_set_type(req, "application/json");
@@ -334,7 +347,7 @@ std::string Wifi::start_lan_settings() {
   if (!inet_ntop(AF_INET, &station.ip.addr, ip, sizeof(ip))) return {};
   {
     std::lock_guard<std::mutex> lock(setup_mutex_);
-    settings_pin_ = random_hex(8);
+    settings_pin_ = random_settings_code();
     settings_ip_ = ip;
   }
   settings_http_ = true;

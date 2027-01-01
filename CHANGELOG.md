@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Shortened the Touch-LCD-4B's temporary web settings code to eight easy-to-read characters.
 - The Touch-LCD-4B shows its setting-aware talk, send, stop, or reply instruction in the bottom footer of its square screen. Its RGB driver now swaps complete scanout frames while retaining bounce-buffer DMA, with a 30-row refill window; a physical check found less idle flicker.
 - Fixed the Touch-LCD-4B's incremental upward swipe into Settings, including when Wi-Fi or Hermes is disconnected, right swipe out of Settings, and downward swipe out of Sessions. Screen transitions collect changed rows and flush them to the RGB panel once per UI frame; the user confirmed the Sessions swipes work.
 - Refined the Touch-LCD-4B home screen around the mascot: battery and connection status in the top bar with the connection dot and word at the far right, a plain tappable agent name, Hermes status while thinking, and no streaming reply snippets while speaking. Swipe up opens the short device Settings list; action rows omit the chevron. Added illustrated 4B controls to the README. An earlier direct-scanout attempt failed panel initialization and was reverted.
