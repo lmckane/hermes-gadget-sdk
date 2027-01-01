@@ -1927,6 +1927,18 @@ Ui::HeroGeom Ui::hero_geom(const UiModel& m) const {
   const int block = g.size + 3 * s + ch + buttons_h;
   g.x = (w - g.size) / 2;
   g.y = layout_.main_y + std::max(s, (layout_.main_h - block) / 2);
+  if (simple_hero_hint(m)) {
+    // Keep the status light, mascot, two caption lines and action as one
+    // centred group. Reserve the second caption line even while speaking so
+    // changing states does not make the mascot jump up and down.
+    const int dot_r = std::max(2, s + 1);
+    const int dot_gap = 12 * s + dot_r;
+    const int action_gap = 6 * s;
+    const int group_h = dot_r + dot_gap + g.size + 3 * s + hlh + slh + action_gap + slh;
+    const int top = (info_.height - group_h) / 2 - 2 * s;
+    g.y = top + dot_r + dot_gap;
+    g.hint_y = g.y + g.size + 3 * s + hlh + slh + action_gap;
+  }
   g.caption_y = g.y + g.size + 3 * s;
   g.buttons_y = g.caption_y + ch + 3 * s;
   return g;
@@ -2118,9 +2130,9 @@ void Ui::draw_hero(Canvas& c, const UiModel& m) {
   const int size = g.size, mx = g.x, my = g.y;
   if (m.simple_device_ui) {
     uint16_t dot = m.link == Link::Online ? kGreen : m.link == Link::Offline ? kRed : kYellow;
-    // The 4B's 192 px mascot starts around y=115. Keep the status light near
-    // y=80, like the original round Gadget UI, instead of hugging her hair.
-    c.fill_circle(w / 2, y0 + 16 * s, std::max(2, s + 1), dot);
+    const int dot_r = std::max(2, s + 1);
+    const int dot_y = simple_hero_hint(m) ? g.y - 12 * s - dot_r : y0 + 16 * s;
+    c.fill_circle(w / 2, dot_y, dot_r, dot);
   }
   if (m.minimal_face) {
     draw_orb(c, mx + size / 2, my + size / 2, size, m);
@@ -2176,7 +2188,7 @@ void Ui::draw_hero(Canvas& c, const UiModel& m) {
   }
   // Caption: crisp SemiBold headline, then warm sandstone detail lines, centred.
   const int max_head_w = m.name_target && !m.simple_device_ui ? std::max(20, 2 * (name_marker_x() - 2 * s) - w) : w - 6 * s;
-  int cy = g.caption_y + std::max(0, g.name_h - (hlh + slh + s)) / 2;
+  int cy = g.caption_y + (m.simple_device_ui ? 0 : std::max(0, g.name_h - (hlh + slh + s)) / 2);
   text_fit_center(c, w / 2, cy, m.headline, max_head_w, hf, caption_color(m.screen));
   cy += hlh;
   for (const auto& line : g.detail) {
@@ -2187,7 +2199,7 @@ void Ui::draw_hero(Canvas& c, const UiModel& m) {
   // The 4B's visible round glass narrows at the bottom. Put its short action
   // beneath the mascot, inside the hero area, rather than at the panel edge.
   if (simple_hero_hint(m))
-    text_fit_center(c, w / 2, info_.height * 78 / 100, m.hint, w - 6 * s, sf, kDim);
+    text_fit_center(c, w / 2, g.hint_y, m.hint, w - 6 * s, sf, kDim);
 
   // Tactile pill answer buttons (Prompt screen): TALK on the left, CANCEL on the right.
   if (!m.yes.empty() || !m.no.empty()) {

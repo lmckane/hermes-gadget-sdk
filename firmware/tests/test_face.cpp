@@ -105,6 +105,29 @@ TEST("4B: idle action stays visible below the mascot and updates with controls")
   CHECK(first < last);
 }
 
+TEST("4B: status light and action frame a vertically centered hero") {
+  auto m = hero(Screen::Ready, Expression::Neutral);
+  m.simple_device_ui = true;
+  m.hint = "Hold the screen to talk";
+  const auto online = fresh(m, 480, 480);
+  m.link = hg::Link::Offline;
+  const auto offline = fresh(m, 480, 480);
+  m.link = hg::Link::Online;
+  m.hint.clear();
+  const auto no_action = fresh(m, 480, 480);
+
+  int light_top = 480, action_bottom = 0;
+  for (int y = 0; y < 480; ++y) {
+    const auto row = static_cast<size_t>(y) * 480;
+    if (y < 150 && online[row + 240] != offline[row + 240]) light_top = std::min(light_top, y);
+    if (y > 340 && !std::equal(online.begin() + row, online.begin() + row + 480,
+                              no_action.begin() + row)) action_bottom = y + 1;
+  }
+  CHECK(light_top < 150);
+  CHECK(action_bottom > 340);
+  CHECK(std::abs(light_top + action_bottom - 480) <= 24);
+}
+
 struct FaceHal : Panel, hg::AudioIn, hg::Transport, hg::Storage, hg::System {
   bool start(uint32_t) override { return true; }
   void stop() override {}

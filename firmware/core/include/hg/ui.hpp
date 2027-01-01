@@ -396,6 +396,7 @@ class Ui {
   struct HeroGeom {
     int size = 0, x = 0, y = 0;  // mascot
     int caption_y = 0, buttons_y = 0;
+    int hint_y = 0;  // action beneath the mascot on the 4B
     int name_h = 0;  // the name panel around the headline and first detail line (0: none)
     std::vector<std::string> detail;  // wrapped, already truncated
   };
