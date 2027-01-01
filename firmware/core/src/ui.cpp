@@ -853,8 +853,11 @@ void Ui::draw_top(Canvas& c, const UiModel& m) {
   if (m.simple_device_ui) {
     const int battery_x = w - pad - (m.battery >= 0 ? battery_width(m) : 0);
     if (m.battery >= 0) draw_battery(c, m, battery_x, layout_.top_h / 2);
+    const int label_w = Canvas::text_ui_width(label, sf);
+    const int label_x = battery_x - (m.battery >= 0 ? 3 * s : 0) - label_w;
+    c.text_ui(label_x, ty, label, sf, kDim);
     const int r = std::max(2, s + 1);
-    const int dot_x = battery_x - (m.battery >= 0 ? 3 * s : 0) - r;
+    const int dot_x = label_x - 3 * s - r;
     c.fill_circle(dot_x, layout_.top_h / 2, r, dot);
     c.text_ui(pad, ty, fit_ui(m.title, std::max(0, dot_x - r - pad - 3 * s), sf), sf, kText);
     return;

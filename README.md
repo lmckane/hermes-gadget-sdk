@@ -24,7 +24,7 @@
 
 ### Waveshare Touch-LCD-4B quick guide
 
-The experimental [Touch-LCD-4B port](docs/hardware.md#waveshare-esp32-s3-touch-lcd-4b) uses the BOOT button for voice. Hold BOOT or the screen to speak, then release to send. The web settings page can turn screen touch to talk off, leaving BOOT as the only voice trigger. The square screen has battery and connection status in its top bar, with voice instructions in the bottom footer.
+The experimental [Touch-LCD-4B port](docs/hardware.md#waveshare-esp32-s3-touch-lcd-4b) uses the BOOT button for voice. Hold BOOT or the screen to speak, then release to send. The web settings page can turn screen touch to talk off, leaving BOOT as the only voice trigger. The square screen has a connection dot and status word in its top bar, with the battery at the far right and voice instructions in the bottom footer.
 
 | Ready | Thinking | Speaking |
 |---|---|---|
