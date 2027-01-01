@@ -287,6 +287,12 @@ void draw_face(Canvas& c, int x, int y, const mascot::Bitmap& b, const mascot::F
   }
 }
 
+bool simple_hero_hint(const UiModel& m) {
+  return m.simple_device_ui && m.hero &&
+         (m.screen == Screen::Ready || m.screen == Screen::Listening ||
+          m.screen == Screen::Thinking || m.screen == Screen::Responding);
+}
+
 // Everything that changes hero pixels between frames, and nothing else, so
 // a still mascot never triggers a redraw.
 uint32_t hero_anim_key(const UiModel& m) {
@@ -755,7 +761,8 @@ void Ui::draw_frame(const UiModel& m) {
     }
     uint32_t stat = Hash().val(m.screen).add(m.headline).add(m.detail).add(m.yes).add(m.no).val(m.caption_lines)
                         .val(m.name_target).val(m.minimal_face).val(m.simple_device_ui ? m.link : Link::Offline)
-                        .add(m.face ? m.face->hash : std::string()).get();
+                        .add(m.face ? m.face->hash : std::string())
+                        .add(simple_hero_hint(m) ? m.hint : std::string()).get();
     uint32_t anim = hero_anim_key(m);
     int y0 = y_header, y1 = y_bottom;
     bool redraw = !valid_ || !hero_valid_ || stat != hero_static_;
@@ -2177,6 +2184,11 @@ void Ui::draw_hero(Canvas& c, const UiModel& m) {
     cy += slh;
   }
 
+  // The 4B's visible round glass narrows at the bottom. Put its short action
+  // beneath the mascot, inside the hero area, rather than at the panel edge.
+  if (simple_hero_hint(m))
+    text_fit_center(c, w / 2, info_.height * 78 / 100, m.hint, w - 6 * s, sf, kDim);
+
   // Tactile pill answer buttons (Prompt screen): TALK on the left, CANCEL on the right.
   if (!m.yes.empty() || !m.no.empty()) {
     const int bh = Canvas::line_height_ui(bf) + 5 * s, gap = 4 * s, margin = 4 * s;
@@ -2196,7 +2208,9 @@ void Ui::draw_bottom(Canvas& c, const UiModel& m) {
   const int s = layout_.scale;
   const UiFont sf = small_font();
   const int y0 = info_.height - layout_.bottom_h;
-  c.fill_rect(0, y0, info_.width, layout_.bottom_h, panel_.round ? bg_ : kSurface);
+  c.fill_rect(0, y0, info_.width, layout_.bottom_h,
+              panel_.round || simple_hero_hint(m) ? bg_ : kSurface);
+  if (simple_hero_hint(m)) return;
   if (!panel_.round) c.fill_rect(0, y0, info_.width, 1, kBorder);
   text_fit_center(c, info_.width / 2, y0 + std::max(0, (layout_.bottom_h - Canvas::line_height_ui(sf)) / 2), m.hint,
                   info_.width - 6 * s, sf, kDim);

@@ -78,6 +78,33 @@ void differing_rows(const std::vector<uint16_t>& a, const std::vector<uint16_t>&
   if (hi == 0) lo = 0;
 }
 
+TEST("4B: idle action stays visible below the mascot and updates with controls") {
+  Panel p(480, 480);
+  hg::Ui ui(p);
+  auto m = hero(Screen::Ready, Expression::Neutral);
+  m.simple_device_ui = true;
+  m.hint = "Hold the screen to talk";
+  ui.render(m);
+  const auto touch = p.fb;
+
+  m.hint = "Hold BOOT to talk";
+  ui.render(m);
+  const auto button = p.fb;
+  CHECK(button == fresh(m, 480, 480));
+
+  int first = 480, last = 0;
+  for (int y = 0; y < 480; ++y) {
+    const auto a = touch.begin() + static_cast<size_t>(y) * 480;
+    const auto b = button.begin() + static_cast<size_t>(y) * 480;
+    if (std::equal(a, a + 480, b)) continue;
+    first = std::min(first, y);
+    last = y + 1;
+  }
+  CHECK(first >= 370);
+  CHECK(last <= 405);
+  CHECK(first < last);
+}
+
 struct FaceHal : Panel, hg::AudioIn, hg::Transport, hg::Storage, hg::System {
   bool start(uint32_t) override { return true; }
   void stop() override {}
