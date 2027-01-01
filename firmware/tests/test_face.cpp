@@ -105,7 +105,7 @@ TEST("4B: idle action stays in the footer and updates with controls") {
   CHECK(first < last);
 }
 
-TEST("4B: status light stays in the header beside the battery") {
+TEST("4B: connection status stays right of the battery in the header") {
   auto m = hero(Screen::Ready, Expression::Neutral);
   m.simple_device_ui = true;
   m.hint = "Hold the screen to talk";
@@ -113,18 +113,28 @@ TEST("4B: status light stays in the header beside the battery") {
   const auto online = fresh(m, 480, 480);
   m.link = hg::Link::Offline;
   const auto offline = fresh(m, 480, 480);
+  m.link = hg::Link::Online;
+  m.battery = 25;
+  const auto lower_battery = fresh(m, 480, 480);
 
-  int light_left = 480, light_top = 480, light_bottom = 0;
+  int status_right = 0, light_top = 480, light_bottom = 0;
+  int battery_right = 0;
   for (int y = 0; y < 480; ++y) {
     const auto row = static_cast<size_t>(y) * 480;
     for (int x = 0; x < 480; ++x) {
       if (online[row + x] == offline[row + x]) continue;
-      light_left = std::min(light_left, x);
+      status_right = std::max(status_right, x + 1);
       light_top = std::min(light_top, y);
       light_bottom = y + 1;
     }
+    if (y < 40) {
+      for (int x = 0; x < 480; ++x) {
+        if (online[row + x] != lower_battery[row + x]) battery_right = std::max(battery_right, x + 1);
+      }
+    }
   }
-  CHECK(light_left > 240);
+  CHECK(battery_right > 0);
+  CHECK(status_right > battery_right);
   CHECK(light_top < 40);
   CHECK(light_bottom <= 40);
 }
