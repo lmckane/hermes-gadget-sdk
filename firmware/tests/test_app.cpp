@@ -6249,6 +6249,29 @@ TEST("4B: incremental swipes open Settings and open then close sessions") {
   CHECK(!r.fake.mic_on);
 }
 
+TEST("4B: swipe up opens device Settings without Wi-Fi or Hermes") {
+  auto p = Rig::touch_profile();
+  p.simple_settings = true;
+  p.talk_key = true;
+  Rig r(p);
+  r.fake.make_panel(480, 480);
+  r.app.on_wifi_setup = [] { return std::string("Wi-Fi setup started"); };
+  r.bring_online(true);
+  r.app.on_network(false, "Wi-Fi lost");
+  CHECK(r.app.screen() == hg::Screen::Offline);
+  hg::TouchGestures touch(r.app);
+  touch.update(true, 200, 220, r.fake.clock);
+  for (int i = 1; i <= 5; ++i) {
+    r.advance(10);
+    touch.update(true, 200, 220 - i * 20, r.fake.clock);
+  }
+  touch.update(false, 0, 0, r.fake.clock);
+  CHECK(r.app.screen() == hg::Screen::Settings);
+  CHECK(std::any_of(r.app.model().settings.begin(), r.app.model().settings.end(),
+                    [](const hg::SettingRow& row) { return row.label == "Web settings & Wi-Fi"; }));
+  CHECK(!r.fake.mic_on);
+}
+
 TEST("4B: a screen transition flushes its complete framebuffer once") {
   FakeHal panel;
   panel.make_panel(480, 480);

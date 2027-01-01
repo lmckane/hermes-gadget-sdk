@@ -8,6 +8,20 @@ namespace {
 // Past this, a lift that is still Pending ends a hold rather than a tap. Generous next to
 // hold_ms, so a slow tap on the name still opens the grid when touch_talk is off.
 constexpr uint32_t kTapMaxMs = 400;
+
+bool can_swipe_to_settings(const App& app) {
+  if (!app.simple_touch_navigation()) return false;
+  switch (app.screen()) {
+    case Screen::Ready:
+    case Screen::Offline:
+    case Screen::Connecting:
+    case Screen::Pairing:
+    case Screen::Error:
+      return true;
+    default:
+      return false;
+  }
+}
 }  // namespace
 
 void TouchGestures::press(Button b) { app_.on_button(b, true, true); }
@@ -198,11 +212,11 @@ void TouchGestures::update(bool touching, int x, int y, uint32_t now_ms) {
       if (swiped_down) {
         state_ = State::Swipe;
         press(Button::Cancel);
-      } else if (app_.simple_touch_navigation() && app_.screen() == Screen::Ready &&
+      } else if (can_swipe_to_settings(app_) &&
                  -dy >= cfg_.swipe_px && std::abs(dx) < -dy) {
         state_ = State::Ignored;
         app_.open_settings();
-      } else if (app_.simple_touch_navigation() && app_.screen() == Screen::Ready &&
+      } else if (can_swipe_to_settings(app_) &&
                  dy < -cfg_.slop_px && std::abs(dx) < -dy) {
         // Keep tracking a developing upward swipe without turning it into
         // TALK or discarding it at the first slop-sized controller sample.
@@ -224,7 +238,7 @@ void TouchGestures::update(bool touching, int x, int y, uint32_t now_ms) {
       }
       break;
     case State::Up:
-      if (app_.screen() == Screen::Ready && -dy >= cfg_.swipe_px && std::abs(dx) < -dy) {
+      if (can_swipe_to_settings(app_) && -dy >= cfg_.swipe_px && std::abs(dx) < -dy) {
         state_ = State::Ignored;
         app_.open_settings();
       }

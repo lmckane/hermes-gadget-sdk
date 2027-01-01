@@ -17,7 +17,7 @@
 //                      when it starts on it), a tap changes the row under it; with a
 //                      hardware check running, a tap and a swipe down are TALK and CANCEL
 //   swipe down         a CANCEL press and release (discard, close, stop, "no")
-//   4B Ready swipe up  opens the short device Settings list
+//   4B swipe up        opens the short device Settings list, including while offline
 //
 // With the touch_talk setting off, holds and taps press TALK only where it doesn't
 // record (settings, a question, a ringing alarm); elsewhere they do nothing, and the
