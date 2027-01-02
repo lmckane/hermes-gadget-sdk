@@ -82,6 +82,16 @@ std::optional<uint16_t> Axp2101::charge_voltage_mv() {
   return value ? std::optional<uint16_t>(value) : std::nullopt;
 }
 
+bool Axp2101::set_charge_current_600ma() {
+  if (charge_voltage_mv() != std::optional<uint16_t>(4200)) return false;
+  uint8_t reg;
+  if (!read_(0x62, &reg, 1)) return false;
+  // ICC code 12 is 600 mA. Preserve the unrelated register bits.
+  const uint8_t target = static_cast<uint8_t>((reg & 0xe0) | 0x0c);
+  if (reg != target && !write_(0x62, target)) return false;
+  return read_(0x62, &reg, 1) && (reg & 0x1f) == 0x0c;
+}
+
 std::optional<bool> Axp2101::vbus_good() {
   uint8_t status;
   if (!read_(0x00, &status, 1)) return std::nullopt;

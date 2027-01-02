@@ -31,6 +31,8 @@ class Axp2101 final : public Power {
   std::optional<uint16_t> charge_current_ma();
   // Configured constant-voltage limit (REG 64), in millivolts.
   std::optional<uint16_t> charge_voltage_mv();
+  // Set only the current limit, and only when the voltage limit is 4.2 V.
+  bool set_charge_current_600ma();
 
  private:
   Read read_;

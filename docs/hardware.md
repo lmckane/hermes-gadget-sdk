@@ -105,6 +105,8 @@ The USB-C port is the S3's own USB Serial/JTAG, so flashing and the serial conso
 
 ## Waveshare ESP32-S3-Touch-LCD-4B
 
+For a single-cell 4.2 V battery rated for at least 600 mA charging, the optional `waveshare-touch-lcd-4b-tailnet-600ma` environment sets the AXP2101 charge current limit to 600 mA at boot. It checks the configured 4.2 V limit first and leaves the voltage and protection settings unchanged. The standard environments do not change the charge current. The setting is a limit, and actual charging current can be lower.
+
 Board option `waveshare-touch-lcd-4b` targets the 4-inch, 480×480 Waveshare panel with 16 MB flash and 8 MB octal PSRAM. This is an experimental voice and status-screen port. Hold the screen or BOOT to talk, and swipe down to cancel. The microphones are onboard; spoken replies require an 8 Ω speaker or compatible module attached to the speaker connector. The display shows Gadget's ready, listening, thinking and speaking states, replies, and agent cards.
 
 For an always-on Hermes host reachable through Tailscale, `waveshare-touch-lcd-4b-tailnet` builds the optional experimental [tailnet client](tailnet.md). It uses the same board ID and a 4 MB OTA partition layout on the board's 16 MB flash. Moving from the earlier 1.9 MB slot layout requires one USB flash of the partition table and app; NVS starts at the same address, so saved settings remain. Later updates can use OTA. Keep the standard build until the Hermes gateway is running on the remote host and the board has a tailnet auth key.

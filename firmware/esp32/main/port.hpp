@@ -804,6 +804,7 @@ class AxpPower final : public hg::Power {
   }
   std::optional<uint16_t> charge_current_ma() { return chip_ ? chip_->charge_current_ma() : std::nullopt; }
   std::optional<uint16_t> charge_voltage_mv() { return chip_ ? chip_->charge_voltage_mv() : std::nullopt; }
+  bool set_charge_current_600ma() { return chip_ && chip_->set_charge_current_600ma(); }
   std::optional<bool> external_power() override { return chip_->vbus_good(); }
 
  private:

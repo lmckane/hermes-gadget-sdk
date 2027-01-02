@@ -21,6 +21,15 @@ menu "Hermes Gadget"
             default ""
     endmenu
 
+    config HG_WS4B_CHARGE_600MA
+        bool "Set 4B charging current to 600 mA for a compatible cell"
+        depends on HG_BOARD_WS_ESP32S3_TOUCH_LCD_4B
+        default n
+        help
+            Opt in only for a single-cell 4.2 V battery rated for at least
+            600 mA charging. The firmware checks the PMIC voltage limit before
+            setting the charge current. The default leaves the PMIC unchanged.
+
     config HG_WIFI_REUSE_IP
         bool "Reuse the last DHCP address on a fast Wi-Fi rejoin"
         default n

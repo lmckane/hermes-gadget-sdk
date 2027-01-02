@@ -752,6 +752,12 @@ extern "C" void app_main(void) {
 #endif
   if (board.axp2101 && g_power.begin(i2c_bus)) {
     hal.power = &g_power;
+#if CONFIG_HG_WS4B_CHARGE_600MA
+    if (g_power.set_charge_current_600ma())
+      ESP_LOGI(TAG, "4B charge current limit set to 600 mA");
+    else
+      ESP_LOGW(TAG, "4B charge current unchanged or unverified; check 4.2 V limit and PMIC");
+#endif
     if (board.axp_power_key) g_power.use_power_key();
     g_power.use_curves(board.battery_curve, board.battery_charge_curve);
     // Wi-Fi retries back off only on battery; unknown counts as plugged in.

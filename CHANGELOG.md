@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add an opt-in 4B tailnet build with a 600 mA charge limit for compatible 4.2 V cells. The firmware checks the voltage limit before changing the current.
 - Include the AXP2101 charge voltage limit in diagnostics as `charge_voltage_mv`.
 - Read the Touch-LCD-4B PWR key from its TCA9554 input and run configured short-press actions on release; give BOOT double presses 650 ms on this board.
 - Shortened the Touch-LCD-4B's temporary web settings code to eight easy-to-read characters.

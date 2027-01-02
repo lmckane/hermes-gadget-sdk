@@ -1,0 +1,2 @@
+# Only for a 4.2 V cell whose manufacturer permits 600 mA charging.
+CONFIG_HG_WS4B_CHARGE_600MA=y
