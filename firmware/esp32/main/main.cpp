@@ -1002,6 +1002,7 @@ extern "C" void app_main(void) {
     report.set("ota", g_updater.describe());
 #if !CONFIG_HG_BOARD_ESP32_CYD
     if (const auto ma = g_power.charge_current_ma()) report.set("charge_current_ma", static_cast<unsigned>(*ma));
+    if (const auto mv = g_power.charge_voltage_mv()) report.set("charge_voltage_mv", static_cast<unsigned>(*mv));
     if (hgp::board_config().tailnet) g_tailnet.report(report);
 #endif
   };

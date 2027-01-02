@@ -803,6 +803,7 @@ class AxpPower final : public hg::Power {
     if (chip_ && discharge) chip_->use_curves(discharge, charge);
   }
   std::optional<uint16_t> charge_current_ma() { return chip_ ? chip_->charge_current_ma() : std::nullopt; }
+  std::optional<uint16_t> charge_voltage_mv() { return chip_ ? chip_->charge_voltage_mv() : std::nullopt; }
   std::optional<bool> external_power() override { return chip_->vbus_good(); }
 
  private:

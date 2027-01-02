@@ -29,6 +29,8 @@ class Axp2101 final : public Power {
   void use_curves(Curve discharge, Curve charge = {}) { percent_.emplace(discharge, charge); }
   // The constant-current charge limit (ICC, 0x62), for diagnostics. Read only.
   std::optional<uint16_t> charge_current_ma();
+  // Configured constant-voltage limit (REG 64), in millivolts.
+  std::optional<uint16_t> charge_voltage_mv();
 
  private:
   Read read_;

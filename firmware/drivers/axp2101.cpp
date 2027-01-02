@@ -74,6 +74,14 @@ std::optional<uint16_t> Axp2101::charge_current_ma() {
   return static_cast<uint16_t>(n <= 8 ? 25 * n : 200 + 100 * (n - 8));
 }
 
+std::optional<uint16_t> Axp2101::charge_voltage_mv() {
+  uint8_t reg;
+  if (!read_(0x64, &reg, 1)) return std::nullopt;
+  constexpr uint16_t mv[] = {0, 4000, 4100, 4200, 4350, 4400, 0, 0};
+  const uint16_t value = mv[reg & 0x07];
+  return value ? std::optional<uint16_t>(value) : std::nullopt;
+}
+
 std::optional<bool> Axp2101::vbus_good() {
   uint8_t status;
   if (!read_(0x00, &status, 1)) return std::nullopt;
